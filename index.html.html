@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX LOG — Gym Prototype</title>
+  <style>
+    :root {
+      --bg: #0D0D0F;
+      --surface: #1C1C1E;
+      --surface-2: #262629;
+      --text: #F5F5F7;
+      --muted: #9A9AA0;
+      --border: rgba(255,255,255,0.09);
+      --accent: #A3E635;
+      --accent-ink: #0D0D0F;
+      --danger: #F87171;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --ghost-line: rgba(255,255,255,0.35);
+    }
+    html[data-theme="light"] {
+      --bg: #F5F5F7;
+      --surface: #FFFFFF;
+      --surface-2: #ECECEF;
+      --text: #111114;
+      --muted: #5C5C66;
+      --border: rgba(0,0,0,0.08);
+      --accent: #16A34A;
+      --accent-ink: #FFFFFF;
+      --danger: #DC2626;
+      --shadow: 0 10px 24px rgba(17,17,20,0.07);
+      --ghost-line: rgba(17,17,20,0.35);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto Sans TC", "Segoe UI", sans-serif;
+      padding-bottom: 112px;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .app { max-width: 520px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 14px;
+    }
+    .brand { font-weight: 800; font-size: 20px; letter-spacing: 0.4px; }
+    .brand span { color: var(--accent); }
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, input, select { font-family: inherit; }
+    .chip {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .h2 { font-size: 17px; font-weight: 700; margin: 0 0 8px; }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 13px 16px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { width: auto; padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+    .progress-track {
+      width: 100%; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 8px;
+    }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    .exercise-card { cursor: pointer; transition: transform 0.12s ease; }
+    .exercise-card:active { transform: scale(0.99); }
+    .set-row {
+      display: grid; grid-template-columns: 56px 1fr 1fr auto; gap: 8px; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .set-row:last-child { border-bottom: none; }
+    .input {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 10px; font-size: 15px; font-weight: 700; text-align: center;
+    }
+    .check-btn {
+      width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--accent);
+      background: transparent; color: var(--accent); font-size: 18px; font-weight: 800; cursor: pointer;
+    }
+    .check-btn.done { background: var(--accent); color: var(--accent-ink); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box { background: var(--surface-2); border-radius: 14px; padding: 12px; }
+    .stat-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(14px); border-top: 1px solid var(--border); z-index: 20;
+    }
+    .nav-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+    .nav button {
+      background: none; border: none; color: var(--muted); padding: 12px 6px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .nav button.active { color: var(--accent); }
+    .field { margin: 9px 0; }
+    .field label { display:block; color:var(--muted); font-size:12px; margin-bottom:5px; }
+    .field select, .field input { width:100%; }
+    .exercise-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+    .exercise-meta .tag { color:var(--muted); }
+    .exercise-library-card { cursor:pointer; }
+    .exercise-library-card:active { transform:scale(.99); }
+    .small-note { color:var(--muted); font-size:12px; line-height:1.55; }
+    .timer-bar {
+      position: fixed; left: 12px; right: 12px; bottom: 66px; max-width: 496px; margin: 0 auto;
+      background: var(--surface); border: 2px solid var(--accent); border-radius: 18px;
+      padding: 12px 14px; box-shadow: var(--shadow); z-index: 30; display: none;
+    }
+    .timer-bar.show { display: block; }
+    .timer-bar.alert { animation: flash 0.45s alternate 6; }
+    @keyframes flash { from { background: var(--surface); } to { background: var(--accent); } }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 480px; max-height: 88vh; overflow: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+    }
+    .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 14px; line-height: 1.5; }
+    .tag { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--accent); }
+    svg.radar { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">APEX <span>LOG</span></div>
+      <div class="toolbar">
+        <button class="chip" id="btn-lang"></button>
+        <button class="chip" id="btn-unit"></button>
+        <button class="chip" id="btn-theme"></button>
+        <button class="chip" id="btn-pro"></button>
+      </div>
+    </header>
+    <main id="view"></main>
+    <div class="disclaimer" id="disclaimer"></div>
+  </div>
+
+  <div class="timer-bar" id="timer-bar">
+    <div class="row">
+      <div>
+        <div class="muted" id="timer-label"></div>
+        <div style="font-size:26px;font-weight:900;color:var(--accent);" id="timer-clock">01:30</div>
+      </div>
+      <div class="toolbar">
+        <button class="chip" onclick="adjustTimer(-15)">-15s</button>
+        <button class="chip" onclick="adjustTimer(15)">+15s</button>
+        <button class="chip active" onclick="stopTimer()" id="btn-skip-timer"></button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-inner">
+      <button data-tab="workout" onclick="switchTab('workout')" id="nav-workout"></button>
+      <button data-tab="summary" onclick="switchTab('summary')" id="nav-summary"></button>
+      <button data-tab="profile" onclick="switchTab('profile')" id="nav-profile"></button>
+      <button data-tab="library" onclick="switchTab('library')" id="nav-library">動作庫</button>
+      <button data-tab="planner" onclick="switchTab('planner')" id="nav-planner">排課</button>
+      <button data-tab="pro" onclick="switchTab('pro')" id="nav-pro"></button>
+    </div>
+  </nav>
+
+  <div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modal-body"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'apex_log_proto_v1';
+    const I18N = {
+      'zh-Hant': {
+        langBtn: 'EN', themeDark: '深色', themeLight: '淺色', proOn: 'PRO', proOff: 'FREE',
+        navWorkout: '今日課表', navSummary: '結算雷達', navProfile: '身體設定', navPro: '方案', navLibrary: '動作庫', navPlanner: '排課',
+        dayTitle: '星期四 • 下肢與核心', estTime: '預估 55 分鐘', cardio: '訓後坡度快走 20 分鐘',
+        swapBtn: '器材被佔用？換啞鈴', swappedTag: '已換啞鈴替代', backBtn: '← 返回課表',
+        lastLabel: '上次', warmup: '熱身組', finishWorkout: '完成今日訓練並結算',
+        restLabel: '組間休息倒數', restDone: '休息結束！可以開始下一組了', skip: '略過',
+        guideTitle: '詳細發力教學', steps: '動作步驟', cue: '感受度提示', mistake: '常見錯誤',
+        volume: '總訓練容量', duration: '訓練時長', calories: '動態消耗', setsDone: '完成組數', streak: '連續天數',
+        radarOverall: '綜合表現', radarMuscle: '肌群分佈', shareCard: '分享打卡卡',
+        exportPoster: '暗黑 9:16 海報', exportGhost: '透明疊圖卡', exportPro30: '30天疊圖(Pro)',
+        proHint: 'Pro 鎖定：完整歷史趨勢、30 天六邊形疊圖、多套週期課表與雲端備份',
+        height: '身高 (cm)', weight: '體重 (kg)', bodyfat: '體脂肪 (%)', age: '年齡', sex: '性別',
+        male: '男', female: '女', goal: '訓練目標', goalCut: '減脂增肌', goalBulk: '純增肌',
+        disclaimer: '本建議與熱量數據僅供參考，請依自身體能狀況調整。',
+        axesOverall: ['力量 PR', '容量', '耐力', '紀律', '進步率', '完成度'],
+        axesMuscle: ['胸', '背', '腿', '肩', '手臂', '核心']
+      },
+      'en': {
+        langBtn: '繁中', themeDark: 'Dark', themeLight: 'Light', proOn: 'PRO', proOff: 'FREE',
+        navWorkout: 'Workout', navSummary: 'Radar', navProfile: 'Profile', navPro: 'Plans', navLibrary: 'Library', navPlanner: 'Plan',
+        dayTitle: 'Thursday • Lower & Core', estTime: 'Est. 55 mins', cardio: 'Post-lift incline walk 20m',
+        swapBtn: 'Occupied? Swap DB', swappedTag: 'DB Swapped', backBtn: '← Back',
+        lastLabel: 'Last', warmup: 'Warm-up', finishWorkout: 'Finish & View Summary',
+        restLabel: 'Rest Timer', restDone: 'Rest over! Time for the next set.', skip: 'Skip',
+        guideTitle: 'Form Guide', steps: 'Steps', cue: 'Mind-Muscle Cue', mistake: 'Common Mistake',
+        volume: 'Total Volume', duration: 'Duration', calories: 'Active kcal', setsDone: 'Sets Done', streak: 'Streak',
+        radarOverall: 'Performance', radarMuscle: 'Muscles', shareCard: 'Share Card',
+        exportPoster: 'Dark 9:16', exportGhost: 'Transparent', exportPro30: '30d Overlay (Pro)',
+        proHint: 'Pro includes: Full history, 30-day radar overlay, periodized plans & cloud sync',
+        height: 'Height (cm)', weight: 'Weight (kg)', bodyfat: 'Body Fat (%)', age: 'Age', sex: 'Sex',
+        male: 'Male', female: 'Female', goal: 'Goal', goalCut: 'Recomp', goalBulk: 'Hypertrophy',
+        disclaimer: 'For reference only. Please adjust according to your physical condition.',
+        axesOverall: ['Strength', 'Volume', 'Endurance', 'Streak', 'Progress', 'Adherence'],
+        axesMuscle: ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']
+      }
+    };
+
+    const EXERCISES = [
+      {
+        id: 'rdl', name: { 'zh-Hant': '史密斯羅馬尼亞硬舉', 'en': 'Smith RDL' },
+        dbAlt: { 'zh-Hant': '啞鈴羅馬尼亞硬舉', 'en': 'Dumbbell RDL' },
+        muscle: { 'zh-Hant': '腿後側／臀部', 'en': 'Hamstrings / Glutes' },
+        groupIndex: 2, last: '80kg × 10',
+        guide: {
+          'zh-Hant': { steps: '微彎膝蓋，臀部向後推至腿後有張力，保持脊椎中立後髖伸回正。', cue: '感受大腿後側拉長與收縮。', mistake: '圓背或過度仰頭。' },
+          'en': { steps: 'Soft knees, hinge hips back until hamstring stretch, drive hips forward.', cue: 'Feel tension along hamstrings & glutes.', mistake: 'Rounding lower back.' }
+        },
+        sets: [
+          { kg: 40, reps: 12, warmup: true, done: true },
+          { kg: 80, reps: 10, warmup: false, done: true },
+          { kg: 85, reps: 9, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'press', name: { 'zh-Hant': '平板槓鈴臥推', 'en': 'Barbell Bench Press' },
+        dbAlt: { 'zh-Hant': '啞鈴平板臥推', 'en': 'Dumbbell Bench Press' },
+        muscle: { 'zh-Hant': '胸大肌', 'en': 'Chest' },
+        groupIndex: 0, last: '70kg × 8',
+        guide: {
+          'zh-Hant': { steps: '肩胛後收下沉，槓鈴下放至胸線下方，向上推起不鎖死。', cue: '雙手像要把槓鈴折彎。', mistake: '手肘過度外展 90 度。' },
+          'en': { steps: 'Retract shoulder blades, lower to lower chest, press up.', cue: 'Cue bending the bar slightly.', mistake: 'Flaring elbows to 90°.' }
+        },
+        sets: [
+          { kg: 70, reps: 8, warmup: false, done: true },
+          { kg: 70, reps: 8, warmup: false, done: false },
+          { kg: 65, reps: 10, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'row', name: { 'zh-Hant': '坐姿划船機', 'en': 'Seated Cable Row' },
+        dbAlt: { 'zh-Hant': '單臂啞鈴划船', 'en': 'Single-Arm DB Row' },
+        muscle: { 'zh-Hant': '背闊肌', 'en': 'Back' },
+        groupIndex: 1, last: '55kg × 12',
+        guide: {
+          'zh-Hant': { steps: '核心穩定，手肘貼近身體向後拉，停頓一秒再回放。', cue: '用大臂帶動而非聳肩。', mistake: '上半身過度前後晃動。' },
+          'en': { steps: 'Brace core, pull elbows back along torso, pause briefly.', cue: 'Lead with elbows, not traps.', mistake: 'Excessive torso swing.' }
+        },
+        sets: [
+          { kg: 55, reps: 12, warmup: false, done: false },
+          { kg: 55, reps: 11, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'ohp', name: { 'zh-Hant': '坐姿推肩機', 'en': 'Seated Shoulder Press' },
+        dbAlt: { 'zh-Hant': '啞鈴坐姿推舉', 'en': 'Dumbbell Shoulder Press' },
+        muscle: { 'zh-Hant': '三角肌前中束', 'en': 'Shoulders' },
+        groupIndex: 3, last: '32kg × 10',
+        guide: {
+          'zh-Hant': { steps: '肋骨下壓，向上推至手臂微彎，控制下放。', cue: '肩膀沉穩不聳肩。', mistake: '下背拱起代償。' },
+          'en': { steps: 'Ribs down, press overhead without locking, control descent.', cue: 'Keep shoulders packed.', mistake: 'Hyperextending lower back.' }
+        },
+        sets: [
+          { kg: 32, reps: 10, warmup: false, done: false },
+          { kg: 32, reps: 10, warmup: false, done: false }
+        ]
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      lang: 'zh-Hant', unit: 'kg', theme: 'dark', isPro: false,
+      tab: 'workout', activeExerciseId: null, radarMode: 'overall',
+      profile: { height: 172.5, weight: 73.8, bodyfat: 19.5, age: 33, sex: 'male', goal: 'cut' },
+      swapped: {}, exercises: EXERCISES, streak: 4, durationMin: 52
+    };
+
+    let state = loadState();
+    let timerSec = 0, timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const loaded = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...loaded, profile: { ...structuredClone(DEFAULT_STATE.profile), ...(loaded.profile || {}) } };
+      } catch { return structuredClone(DEFAULT_STATE); }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function t(key) { return I18N[state.lang][key]; }
+    function fmtWeight(kg) {
+      return state.unit === 'lb' ? (kg * 2.20462).toFixed(1) : Number(kg).toFixed(1).replace(/\.0$/, '');
+    }
+    function toKg(val) {
+      const n = parseFloat(val) || 0;
+      return state.unit === 'lb' ? n / 2.20462 : n;
+    }
+
+    function applyChrome() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('btn-lang').textContent = t('langBtn');
+      document.getElementById('btn-unit').textContent = state.unit.toUpperCase();
+      document.getElementById('btn-theme').textContent = state.theme === 'dark' ? t('themeLight') : t('themeDark');
+      const proBtn = document.getElementById('btn-pro');
+      proBtn.textContent = state.isPro ? t('proOn') : t('proOff');
+      proBtn.classList.toggle('active', state.isPro);
+      document.getElementById('nav-workout').textContent = t('navWorkout');
+      document.getElementById('nav-summary').textContent = t('navSummary');
+      document.getElementById('nav-profile').textContent = t('navProfile');
+      document.getElementById('nav-library').textContent = t('navLibrary');
+      document.getElementById('nav-planner').textContent = t('navPlanner');
+      document.getElementById('nav-pro').textContent = t('navPro');
+      document.getElementById('timer-label').textContent = timerSec > 0 ? t('restLabel') : t('restDone');
+      document.getElementById('btn-skip-timer').textContent = t('skip');
+      document.getElementById('disclaimer').textContent = t('disclaimer');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    }
+
+    document.getElementById('btn-lang').onclick = () => { state.lang = state.lang === 'zh-Hant' ? 'en' : 'zh-Hant'; saveState(); render(); };
+    document.getElementById('btn-unit').onclick = () => { state.unit = state.unit === 'kg' ? 'lb' : 'kg'; saveState(); render(); };
+    document.getElementById('btn-theme').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); render(); };
+    document.getElementById('btn-pro').onclick = () => { state.isPro = !state.isPro; saveState(); render(); };
+
+    function switchTab(tab) { state.tab = tab; state.activeExerciseId = null; saveState(); render(); }
+    function openExercise(id) { state.activeExerciseId = id; saveState(); render(); }
+    function toggleSwap(e, id) { e.stopPropagation(); state.swapped[id] = !state.swapped[id]; saveState(); render(); }
+
+    function toggleSetDone(exId, idx) {
+      const ex = state.exercises.find(x => x.id === exId);
+      const s = ex.sets[idx];
+      s.done = !s.done;
+      saveState();
+      if (s.done) startTimer(90);
+      render();
+    }
+    function updateSet(exId, idx, field, val) {
+      const ex = state.exercises.find(x => x.id === exId);
+      ex.sets[idx][field] = field === 'kg' ? toKg(val) : Math.max(0, parseInt(val || 0, 10));
+      saveState();
+    }
+    function toggleWarmup(exId, idx) {
+      const ex = state.exercises.find(x => x.id === exId);
+      ex.sets[idx].warmup = !ex.sets[idx].warmup;
+      saveState();
+      render();
+    }
+
+    function startTimer(sec) {
+      clearInterval(timerInterval);
+      timerSec = sec;
+      const bar = document.getElementById('timer-bar');
+      bar.classList.add('show');
+      bar.classList.remove('alert');
+      updateClock();
+      timerInterval = setInterval(() => {
+        timerSec -= 1;
+        updateClock();
+        if (timerSec <= 0) {
+          clearInterval(timerInterval);
+          timerSec = 0;
+          bar.classList.add('alert');
+          document.getElementById('timer-label').textContent = t('restDone');
+          beep();
+        }
+      }, 1000);
+    }
+    function adjustTimer(delta) { timerSec = Math.max(0, timerSec + delta); updateClock(); }
+    function stopTimer() { clearInterval(timerInterval); timerSec = 0; document.getElementById('timer-bar').classList.remove('show', 'alert'); }
+    function updateClock() {
+      const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+      const s = String(timerSec % 60).padStart(2, '0');
+      document.getElementById('timer-clock').textContent = `${m}:${s}`;
+    }
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 880;
+        o.connect(ctx.destination); o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 260);
+      } catch {}
+    }
+
+    function calcStats() {
+      let volKg = 0, doneSets = 0, totalSets = 0;
+      const muscleVol = [0, 0, 0, 0, 0, 0];
+      state.exercises.forEach(ex => {
+        ex.sets.forEach(s => {
+          totalSets++;
+          if (s.done) {
+            doneSets++;
+            if (!s.warmup) {
+              const v = s.kg * s.reps;
+              volKg += v;
+              muscleVol[ex.groupIndex] += v;
+            }
+          }
+        });
+      });
+      const kcal = Math.round(volKg * 0.045 + 140);
+      return { volKg, doneSets, totalSets, kcal, muscleVol };
+    }
+
+    function radarSvg(values, labels, showGhost = false) {
+      const cx = 170, cy = 155, r = 102;
+      const pt = (i, ratio) => {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+        return [cx + Math.cos(angle) * r * ratio, cy + Math.sin(angle) * r * ratio];
+      };
+      const rings = [0.33, 0.66, 1].map(ratio =>
+        `<polygon points="${[0,1,2,3,4,5].map(i => pt(i, ratio).join(',')).join(' ')}" fill="none" stroke="var(--border)" stroke-width="1"/>`
+      ).join('');
+      const axes = [0,1,2,3,4,5].map(i => {
+        const [x, y] = pt(i, 1);
+        const [lx, ly] = pt(i, 1.24);
+        return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--border)"/>
+                <text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="12" font-weight="700">${labels[i]}</text>`;
+      }).join('');
+      const poly = values.map((v, i) => pt(i, Math.max(0.18, Math.min(1, v))).join(',')).join(' ');
+      const ghost = showGhost
+        ? `<polygon points="${[0.62,0.58,0.55,0.65,0.52,0.7].map((v,i)=>pt(i,v).join(',')).join(' ')}" fill="none" stroke="var(--ghost-line)" stroke-width="2" stroke-dasharray="5 5"/>`
+        : '';
+      return `<svg class="radar" viewBox="0 0 340 310">
+        ${rings}${axes}${ghost}
+        <polygon points="${poly}" fill="color-mix(in srgb, var(--accent) 28%, transparent)" stroke="var(--accent)" stroke-width="3"/>
+      </svg>`;
+    }
+
+    function openShareModal(mode) {
+      const stats = calcStats();
+      const labels = state.radarMode === 'muscle' ? t('axesMuscle') : t('axesOverall');
+      const vals = state.radarMode === 'muscle'
+        ? stats.muscleVol.map(v => Math.min(1, v / 1200 + 0.25))
+        : [0.84, 0.78, 0.72, 0.88, 0.76, stats.doneSets / Math.max(1, stats.totalSets)];
+      const isGhost = mode === 'ghost';
+      const isPro30 = mode === 'pro30';
+      const bgStyle = isGhost ? 'background: repeating-conic-gradient(#2a2a2e 0% 25%, #18181b 0% 50%) 0 0 / 20px 20px;' : 'background: var(--bg);';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="row" style="margin-bottom:10px;">
+          <strong>${t('shareCard')}</strong>
+          <button class="chip" onclick="closeModal()">✕</button>
+        </div>
+        <div style="${bgStyle}border-radius:18px;padding:18px;border:1px solid var(--border);">
+          <div class="muted">${new Date().toISOString().slice(0,10)}</div>
+          <div style="font-size:22px;font-weight:900;margin:4px 0 8px;">${t('dayTitle')}</div>
+          ${radarSvg(vals, labels, isPro30 || state.isPro)}
+          <div class="grid-2" style="margin-top:10px;">
+            <div class="stat-box"><div class="muted">${t('volume')}</div><div class="stat-val">${fmtWeight(stats.volKg)} ${state.unit}</div></div>
+            <div class="stat-box"><div class="muted">${t('calories')}</div><div class="stat-val">${stats.kcal} kcal</div></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="closeModal()">OK</button>
+      `;
+      document.getElementById('modal').classList.add('show');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+    function renderWorkout() {
+      const stats = calcStats();
+      if (state.activeExerciseId) {
+        const ex = state.exercises.find(x => x.id === state.activeExerciseId);
+        const name = state.swapped[ex.id] ? ex.dbAlt[state.lang] : ex.name[state.lang];
+        const g = ex.guide[state.lang];
+        return `
+          <button class="chip" style="margin-bottom:10px;" onclick="openExercise(null)">${t('backBtn')}</button>
+          <div class="card">
+            <div class="row">
+              <div><div class="h2">${name}</div><div class="muted">${ex.muscle[state.lang]}</div></div>
+              <button class="chip" onclick="toggleSwap(event,'${ex.id}')">${t('swapBtn')}</button>
+            </div>
+            <svg viewBox="0 0 320 90" style="width:100%;height:78px;margin:10px 0;background:var(--surface-2);border-radius:12px;">
+              <circle cx="70" cy="45" r="18" fill="none" stroke="var(--accent)" stroke-width="3"/>
+              <line x1="95" y1="45" x2="255" y2="45" stroke="var(--text)" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="240" cy="45" r="14" fill="var(--accent)"/>
+            </svg>
+            <div class="muted"><strong>${t('steps')}:</strong> ${g.steps}</div>
+            <div class="muted" style="margin-top:4px;"><strong>${t('cue')}:</strong> ${g.cue}</div>
+            <div class="muted" style="margin-top:4px;"><strong>${t('mistake')}:</strong> ${g.mistake}</div>
+          </div>
+          <div class="card">
+            ${ex.sets.map((s, i) => `
+              <div class="set-row">
+                <div>
+                  <div style="font-weight:800;">#${i+1}</div>
+                  <button class="chip" style="padding:3px 6px;font-size:10px;" onclick="toggleWarmup('${ex.id}',${i})">${s.warmup ? t('warmup') : state.unit}</button>
+                </div>
+                <div>
+                  <input class="input" type="number" step="0.5" value="${fmtWeight(s.kg)}" onchange="updateSet('${ex.id}',${i},'kg',this.value)"/>
+                  <div class="muted" style="font-size:11px;text-align:center;">${t('lastLabel')} ${ex.last}</div>
+                </div>
+                <div>
+                  <input class="input" type="number" value="${s.reps}" onchange="updateSet('${ex.id}',${i},'reps',this.value)"/>
+                  <div class="muted" style="font-size:11px;text-align:center;">reps</div>
+                </div>
+                <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone('${ex.id}',${i})">✓</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      const pct = Math.round((stats.doneSets / Math.max(1, stats.totalSets)) * 100);
+      return `
+        <div class="card">
+          <div class="row">
+            <div><div class="h2">${t('dayTitle')}</div><div class="muted">${t('estTime')} • ${t('cardio')}</div></div>
+            <span class="tag">${pct}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${state.exercises.map(ex => {
+          const done = ex.sets.filter(s => s.done).length;
+          const swapped = !!state.swapped[ex.id];
+          return `
+            <div class="card exercise-card" onclick="openExercise('${ex.id}')">
+              <div class="row">
+                <div>
+                  <div style="font-weight:800;font-size:16px;">${swapped ? ex.dbAlt[state.lang] : ex.name[state.lang]}</div>
+                  <div class="muted">${ex.muscle[state.lang]} • ${done}/${ex.sets.length} sets ${swapped ? '• ' + t('swappedTag') : ''}</div>
+                </div>
+                <button class="chip" onclick="toggleSwap(event,'${ex.id}')">${t('swapBtn')}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+        <button class="btn btn-primary" onclick="switchTab('summary')">${t('finishWorkout')}</button>
+      `;
+    }
+
+    function renderSummary() {
+      const stats = calcStats();
+      const labels = state.radarMode === 'muscle' ? t('axesMuscle') : t('axesOverall');
+      const vals = state.radarMode === 'muscle'
+        ? stats.muscleVol.map(v => Math.min(1, v / 1200 + 0.25))
+        : [0.84, 0.78, 0.72, 0.88, 0.76, stats.doneSets / Math.max(1, stats.totalSets)];
+      return `
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="h2" style="margin:0;">${t('dayTitle')}</div>
+            <div class="toolbar">
+              <button class="chip ${state.radarMode==='overall'?'active':''}" onclick="state.radarMode='overall';render();">${t('radarOverall')}</button>
+              <button class="chip ${state.radarMode==='muscle'?'active':''}" onclick="state.radarMode='muscle';render();">${t('radarMuscle')}</button>
+            </div>
+          </div>
+          ${radarSvg(vals, labels, state.isPro)}
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="stat-box"><div class="muted">${t('volume')}</div><div class="stat-val">${fmtWeight(stats.volKg)} ${state.unit}</div></div>
+            <div class="stat-box"><div class="muted">${t('calories')}</div><div class="stat-val">${stats.kcal} kcal</div></div>
+            <div class="stat-box"><div class="muted">${t('setsDone')}</div><div class="stat-val">${stats.doneSets}/${stats.totalSets}</div></div>
+            <div class="stat-box"><div class="muted">${t('streak')}</div><div class="stat-val">${state.streak}d</div></div>
+          </div>
+          <div class="grid-3" style="margin-top:12px;">
+            <button class="btn btn-primary btn-sm" onclick="openShareModal('poster')">${t('exportPoster')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="openShareModal('ghost')">${t('exportGhost')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="openShareModal('pro30')">${t('exportPro30')}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfile() {
+      const p = state.profile;
+      const bmr = Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'male' ? 5 : -161));
+      const tdee = Math.round(bmr * 1.55);
+      return `
+        <div class="card">
+          <div class="h2">${t('navProfile')}</div>
+          <div class="grid-2">
+            <div><label class="muted">${t('height')}</label><input class="input" type="number" value="${p.height}" onchange="state.profile.height=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('weight')}</label><input class="input" type="number" step="0.1" value="${p.weight}" onchange="state.profile.weight=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('bodyfat')}</label><input class="input" type="number" step="0.5" value="${p.bodyfat}" onchange="state.profile.bodyfat=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('age')}</label><input class="input" type="number" value="${p.age}" onchange="state.profile.age=+this.value;saveState();render();"/></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div class="stat-box"><div class="muted">BMR</div><div class="stat-val">${bmr}</div></div>
+            <div class="stat-box"><div class="muted">TDEE</div><div class="stat-val">${tdee}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPro() {
+      return `
+        <div class="card">
+          <div class="h2">APEX LOG PRO</div>
+          <p class="muted">${t('proHint')}</p>
+          <div class="stat-box" style="margin-bottom:12px;">
+            <div class="row"><strong>Yearly (US$ 29.99 / NT$ 790)</strong><span class="tag">7-Day Trial</span></div>
+            <div class="muted" style="margin-top:4px;">Lifetime anchor option supported in paywall UI.</div>
+          </div>
+          <button class="btn btn-primary" onclick="state.isPro=!state.isPro;saveState();render();">
+            ${state.isPro ? 'Switch to Free Preview' : 'Simulate Pro Unlock'}
+          </button>
+        </div>
+      `;
+    }
+
+
+    // Expanded exercise library and deterministic workout planner.
+    const EXERCISE_LIBRARY = [
+      ['chest-press','胸推機','Machine Chest Press','胸','Chest','器械','Machine','胸','平推；肩胛穩定、手肘約 30–60 度，不聳肩。','控制回程，不要讓肩膀向前頂。','啞鈴平推、伏地挺身'],
+      ['incline-db','上斜啞鈴臥推','Incline Dumbbell Press','上胸','Upper chest','啞鈴','Dumbbell','胸','椅背約 20–35 度，啞鈴落在上胸兩側，再向上推。','避免椅背過陡及聳肩。','上斜胸推機、低到高滑輪夾胸'],
+      ['flat-db','平板啞鈴臥推','Flat Dumbbell Press','胸','Chest','啞鈴','Dumbbell','胸','肩胛微收穩定，手腕在手肘上方，控制下放。','不要彈震或過度伸展肩關節。','胸推機、槓鈴臥推'],
+      ['cable-fly','滑輪夾胸','Cable Fly','胸','Chest','滑輪','Cable','胸','手肘微彎固定，雙手向身體前方合攏。','不要用身體前後晃動帶動重量。','蝴蝶機夾胸、啞鈴飛鳥'],
+      ['lat-pulldown','滑輪下拉','Lat Pulldown','背闊肌','Lats','滑輪','Cable','背','胸口微抬，手肘往身體兩側下拉。','避免聳肩、後仰借力。','輔助引體向上、單臂下拉'],
+      ['seated-row','坐姿划船','Seated Cable Row','背中部','Mid back','滑輪','Cable','背','軀幹穩定，手肘向後帶，短暫停頓再回放。','不要大幅度後仰或聳肩。','胸靠划船機、單臂啞鈴划船'],
+      ['chest-row','胸靠划船機','Chest-Supported Row','背中部','Mid back','器械','Machine','背','胸口貼靠墊，手肘向後拉並控制回程。','不要抬胸離開靠墊。','坐姿划船、啞鈴划船'],
+      ['shoulder-press','坐姿肩推機','Machine Shoulder Press','肩','Shoulders','器械','Machine','肩','手肘略在身體前方，向上推但不聳肩。','避免下背過度拱起。','啞鈴肩推'],
+      ['lateral-raise','啞鈴側平舉','Dumbbell Lateral Raise','三角肌中束','Side delts','啞鈴','Dumbbell','肩','手肘微彎，手臂向側方抬至肩附近。','不要甩動或聳肩。','滑輪側平舉、側平舉機'],
+      ['rear-delt','反向飛鳥機','Reverse Pec Deck','三角肌後束','Rear delts','器械','Machine','肩','胸口貼靠墊，手臂向外打開。','避免用斜方肌聳肩代償。','繩索面拉、俯身飛鳥'],
+      ['leg-press','腿推機','Leg Press','股四頭肌／臀','Quads / Glutes','器械','Machine','腿','腳掌穩定踩踏，下降至骨盆仍能貼靠椅背的深度。','膝蓋方向跟腳尖一致，不鎖死膝蓋。','高腳杯深蹲'],
+      ['rdl-db','啞鈴羅馬尼亞硬舉','Dumbbell Romanian Deadlift','腿後側／臀','Hamstrings / Glutes','啞鈴','Dumbbell','腿','膝微彎、髖部向後折，背部維持中立。','不要把動作做成深蹲或圓背。','史密斯羅馬尼亞硬舉'],
+      ['leg-curl','腿後勾機','Seated Leg Curl','腿後側','Hamstrings','器械','Machine','腿','髖部穩定，腳跟向臀部方向彎曲。','避免快速甩動重量。','趴姿腿後勾'],
+      ['leg-extension','腿伸展機','Leg Extension','股四頭肌','Quads','器械','Machine','腿','膝關節伸直至舒適位置，控制下降。','不要用慣性踢起。','分腿蹲'],
+      ['calf','站姿提踵','Standing Calf Raise','小腿','Calves','器械','Machine','腿','腳跟緩慢下降，再以腳掌推起。','避免彈震，底部稍作伸展。','坐姿提踵'],
+      ['curl','啞鈴彎舉','Dumbbell Curl','二頭肌','Biceps','啞鈴','Dumbbell','手臂','手肘靠近身體，屈肘舉起並慢慢放下。','避免身體後仰借力。','滑輪彎舉'],
+      ['pushdown','繩索下壓','Cable Triceps Pushdown','三頭肌','Triceps','滑輪','Cable','手臂','手肘固定在身體兩側，向下伸肘。','不要讓肩膀跟著前後擺動。','過頭繩索伸展'],
+      ['plank','平板支撐','Plank','核心','Core','徒手','Bodyweight','核心','頭、軀幹、骨盆維持一直線，腹部持續出力。','避免塌腰或臀部過高。','死蟲式'],
+      ['deadbug','死蟲式','Dead Bug','核心','Core','徒手','Bodyweight','核心','腰背穩定貼近地面，對側手腳慢慢延伸。','腰椎不要拱起。','鳥狗式'],
+      ['walk','跑步機快走','Treadmill Incline Walk','心肺','Cardio','有氧','Cardio','有氧','選擇可持續對話的速度與坡度。','不必扶握把硬撐高坡度。','腳踏車、橢圓機']
+    ].map(a=>({id:a[0],zh:a[1],en:a[2],muscleZh:a[3],muscleEn:a[4],gearZh:a[5],gearEn:a[6],group:a[7],steps:a[8],mistake:a[9],alternatives:a[10]}));
+
+    if (!state.planner) state.planner = { days:4, minutes:60, focus:'胸部優先', gear:'綜合器材', level:'一般訓練', restrictions:'' };
+    if (!state.librarySearch) state.librarySearch = '';
+
+    function renderLibrary() {
+      const q = (state.librarySearch || '').trim().toLowerCase();
+      const list = EXERCISE_LIBRARY.filter(x => !q || [x.zh,x.en,x.muscleZh,x.gearZh,x.alternatives].join(' ').toLowerCase().includes(q));
+      return `<div class="card"><div class="h2">動作資料庫</div><div class="small-note">依動作名稱、肌群或器材搜尋。點選動作可查看執行重點與替代動作。</div><div class="field"><input class="input" placeholder="搜尋：胸推、背、啞鈴⋯⋯" value="${escapeHtml(state.librarySearch||'')}" oninput="state.librarySearch=this.value;renderLibraryResults()"></div><div id="library-results">${libraryCards(list)}</div></div>`;
+    }
+    function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function libraryCards(list){return list.map(x=>`<div class="card exercise-library-card" onclick="showExerciseInfo('${x.id}')"><div class="row"><strong>${state.lang==='en'?x.en:x.zh}</strong><span class="tag">${state.lang==='en'?x.muscleEn:x.muscleZh}</span></div><div class="exercise-meta"><span class="tag">${state.lang==='en'?x.gearEn:x.gearZh}</span></div></div>`).join('') || '<p class="muted">找不到符合的動作。</p>';}
+    function renderLibraryResults(){const q=(state.librarySearch||'').trim().toLowerCase();const list=EXERCISE_LIBRARY.filter(x=>!q||[x.zh,x.en,x.muscleZh,x.gearZh,x.alternatives].join(' ').toLowerCase().includes(q));document.getElementById('library-results').innerHTML=libraryCards(list);}
+    function showExerciseInfo(id){const x=EXERCISE_LIBRARY.find(v=>v.id===id);if(!x)return;document.getElementById('modal-body').innerHTML=`<div class="row"><strong>${state.lang==='en'?x.en:x.zh}</strong><button class="chip" onclick="closeModal()">✕</button></div><p class="muted">${state.lang==='en'?x.muscleEn:x.muscleZh} · ${state.lang==='en'?x.gearEn:x.gearZh}</p><div class="stat-box"><strong>動作重點</strong><p class="small-note">${x.steps}</p></div><div class="stat-box" style="margin-top:8px"><strong>常見錯誤</strong><p class="small-note">${x.mistake}</p></div><div class="stat-box" style="margin-top:8px"><strong>替代動作</strong><p class="small-note">${x.alternatives}</p></div><button class="btn btn-primary" style="margin-top:12px" onclick="closeModal()">知道了</button>`;document.getElementById('modal').classList.add('show');}
+
+    function renderPlanner(){const p=state.planner;return `<div class="card"><div class="h2">自動課表規劃</div><p class="small-note">依每週訓練天數、單次時間、器材與偏重肌群，產生可直接套用的建議課表。這是可解釋的規則排課，不會假裝替你測出訓練重量。</p><div class="grid-2"><div class="field"><label>每週訓練天數</label><select class="input" onchange="plannerSet('days',+this.value)">${[2,3,4,5,6].map(n=>`<option value="${n}" ${p.days===n?'selected':''}>${n} 天</option>`).join('')}</select></div><div class="field"><label>每次可訓練時間</label><select class="input" onchange="plannerSet('minutes',+this.value)">${[40,50,60,75,90].map(n=>`<option value="${n}" ${p.minutes===n?'selected':''}>${n} 分鐘</option>`).join('')}</select></div><div class="field"><label>訓練經驗</label><select class="input" onchange="plannerSet('level',this.value)">${['新手','一般訓練','進階'].map(n=>`<option ${p.level===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>器材條件</label><select class="input" onchange="plannerSet('gear',this.value)">${['綜合器材','只有啞鈴','徒手'].map(n=>`<option ${p.gear===n?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="field"><label>訓練偏重</label><select class="input" onchange="plannerSet('focus',this.value)">${['均衡發展','胸部優先','背部優先','下肢優先'].map(n=>`<option ${p.focus===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>不適合／想避開的動作（選填）</label><input class="input" value="${escapeHtml(p.restrictions)}" placeholder="例如：深蹲、跳躍" onchange="plannerSet('restrictions',this.value)"></div><button class="btn btn-primary" onclick="generatePlan()">產生我的課表</button></div>${state.generatedPlan?renderGeneratedPlan():''}<div class="card"><strong>安全與重量設定</strong><p class="small-note">初次使用新動作，先用能穩定完成目標次數、並保留約 2–3 下餘力的重量。若動作引起疼痛，停止該動作並改用不會引起疼痛的替代方式；不要依身高體重直接推算工作重量。</p></div>`;}
+    function plannerSet(k,v){state.planner[k]=v;saveState();}
+    function pickGroup(group,gear){let pool=EXERCISE_LIBRARY.filter(x=>x.group===group);if(gear==='只有啞鈴')pool=pool.filter(x=>['啞鈴','徒手'].includes(x.gearZh));if(gear==='徒手')pool=pool.filter(x=>x.gearZh==='徒手'||x.group==='核心');return pool;}
+    function generatePlan(){const p=state.planner;const split={2:[['胸','背','肩','手臂','核心'],['腿','背','胸','核心']],3:[['胸','肩','手臂'],['腿','核心'],['背','胸','手臂']],4:[['胸','肩','三頭'],['背','二頭','核心'],['腿','核心'],['胸','背','肩']],5:[['胸','三頭'],['背','二頭'],['腿','核心'],['肩','胸'],['背','手臂']],6:[['胸','三頭'],['背','二頭'],['腿','核心'],['胸','肩'],['背','手臂'],['腿','核心']]};let days=split[p.days]||split[4];if(p.focus==='胸部優先')days=days.map((d,i)=>i===0?['胸','肩','三頭']:i===days.length-1?['胸','背','肩']:d);if(p.focus==='背部優先')days=days.map((d,i)=>i===0?['背','二頭','胸']:d);if(p.focus==='下肢優先')days=days.map((d,i)=>i===0?['腿','核心']:d);const gear=p.gear;const restriction=(p.restrictions||'').toLowerCase();const plan=days.map((groups,i)=>{let selected=[];groups.forEach(g=>{let key=['二頭','三頭','手臂'].includes(g)?'手臂':g;let pool=EXERCISE_LIBRARY.filter(x=>x.group===key);if(gear==='只有啞鈴')pool=pool.filter(x=>['啞鈴','徒手'].includes(x.gearZh));if(gear==='徒手')pool=pool.filter(x=>x.gearZh==='徒手');pool=pool.filter(x=>!(restriction&&[x.zh,x.en].join(' ').toLowerCase().includes(restriction)));if(pool.length){const chosen=pool[(i+groups.indexOf(g))%pool.length];if(!selected.some(a=>a.id===chosen.id))selected.push(chosen);}});return {title:`第 ${i+1} 天`,groups,exercises:selected.slice(0, p.minutes<=50?4:5).map(x=>({id:x.id,sets: x.group==='胸'&&p.focus==='胸部優先'?4:3,reps:x.group==='核心'?'30–45 秒':'8–12',rest:x.group==='核心'?'45–60 秒':'90–120 秒'}))};});state.generatedPlan=plan;saveState();render();}
+    function renderGeneratedPlan(){return `<div class="card"><div class="row"><div class="h2">建議課表</div><span class="tag">${state.planner.days} 天／週</span></div>${state.generatedPlan.map((d,i)=>`<div class="stat-box" style="margin:8px 0"><strong>${d.title}</strong><div class="small-note">${d.exercises.map(e=>{const x=EXERCISE_LIBRARY.find(a=>a.id===e.id);return `${state.lang==='en'?x.en:x.zh}　${e.sets} 組 × ${e.reps}　休息 ${e.rest}`;}).join('<br>')}</div><button class="chip" style="margin-top:9px" onclick="applyPlanDay(${i})">套用到今日訓練</button></div>`).join('')}<button class="btn btn-ghost" onclick="state.generatedPlan=null;saveState();render()">清除產生結果</button></div>`;}
+    function applyPlanDay(i){const d=state.generatedPlan?.[i];if(!d)return;state.exercises=d.exercises.map(e=>{const x=EXERCISE_LIBRARY.find(a=>a.id===e.id);return {id:x.id,name:{'zh-Hant':x.zh,en:x.en},dbAlt:{'zh-Hant':x.alternatives.split('、')[0],en:x.alternatives.split(',')[0]},muscle:{'zh-Hant':x.muscleZh,en:x.muscleEn},groupIndex:({胸:0,背:1,腿:2,肩:3,手臂:4,核心:5,有氧:5})[x.group]??0,last:'—',guide:{'zh-Hant':{steps:x.steps,cue:'控制動作並保持目標肌群出力。',mistake:x.mistake},en:{steps:x.steps,cue:'Control the movement and focus on the target muscle.',mistake:x.mistake}},sets:Array.from({length:e.sets},()=>({kg:0,reps:parseInt(e.reps)||10,warmup:false,done:false}))};});state.swapped={};state.activeExerciseId=null;state.tab='workout';saveState();render();}
+
+    function render() {
+      applyChrome();
+      const view = document.getElementById('view');
+      if (state.tab === 'workout') view.innerHTML = renderWorkout();
+      else if (state.tab === 'summary') view.innerHTML = renderSummary();
+      else if (state.tab === 'profile') view.innerHTML = renderProfile();
+      else if (state.tab === 'library') view.innerHTML = renderLibrary();
+      else if (state.tab === 'planner') view.innerHTML = renderPlanner();
+      else view.innerHTML = renderPro();
+    }
+
+    render();
+  </script>
+</body>
+</html>
