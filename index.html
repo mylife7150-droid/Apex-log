@@ -97,20 +97,12 @@
       background: color-mix(in srgb, var(--surface) 92%, transparent);
       backdrop-filter: blur(14px); border-top: 1px solid var(--border); z-index: 20;
     }
-    .nav-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+    .nav-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
     .nav button {
       background: none; border: none; color: var(--muted); padding: 12px 6px;
       font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .nav button.active { color: var(--accent); }
-    .field { margin: 9px 0; }
-    .field label { display:block; color:var(--muted); font-size:12px; margin-bottom:5px; }
-    .field select, .field input { width:100%; }
-    .exercise-meta { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
-    .exercise-meta .tag { color:var(--muted); }
-    .exercise-library-card { cursor:pointer; }
-    .exercise-library-card:active { transform:scale(.99); }
-    .small-note { color:var(--muted); font-size:12px; line-height:1.55; }
     .timer-bar {
       position: fixed; left: 12px; right: 12px; bottom: 66px; max-width: 496px; margin: 0 auto;
       background: var(--surface); border: 2px solid var(--accent); border-radius: 18px;
@@ -131,6 +123,15 @@
     .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 14px; line-height: 1.5; }
     .tag { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--accent); }
     svg.radar { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; }
+    .field-label { display:block; color:var(--muted); font-size:12px; margin:0 0 5px; }
+    .field { width:100%; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:11px; font-size:14px; }
+    .exercise-list { display:grid; gap:8px; margin-top:10px; }
+    .library-item { background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:11px; }
+    .library-item strong { display:block; margin-bottom:3px; }
+    .small-note { font-size:11px; color:var(--muted); line-height:1.5; }
+    .plan-day { border-left:3px solid var(--accent); padding:2px 0 2px 12px; margin:12px 0; }
+    .pill-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .pill { border-radius:999px; background:var(--surface-2); padding:5px 9px; font-size:11px; color:var(--muted); }
   </style>
 </head>
 <body>
@@ -167,9 +168,8 @@
       <button data-tab="workout" onclick="switchTab('workout')" id="nav-workout"></button>
       <button data-tab="summary" onclick="switchTab('summary')" id="nav-summary"></button>
       <button data-tab="profile" onclick="switchTab('profile')" id="nav-profile"></button>
-      <button data-tab="library" onclick="switchTab('library')" id="nav-library">動作庫</button>
-      <button data-tab="planner" onclick="switchTab('planner')" id="nav-planner">排課</button>
-      <button data-tab="pro" onclick="switchTab('pro')" id="nav-pro"></button>
+            <button data-tab="pro" onclick="switchTab('pro')" id="nav-pro"></button>
+      <button data-tab="planner" onclick="switchTab('planner')" id="nav-planner">規劃</button>
     </div>
   </nav>
 
@@ -182,7 +182,7 @@
     const I18N = {
       'zh-Hant': {
         langBtn: 'EN', themeDark: '深色', themeLight: '淺色', proOn: 'PRO', proOff: 'FREE',
-        navWorkout: '今日課表', navSummary: '結算雷達', navProfile: '身體設定', navPro: '方案', navLibrary: '動作庫', navPlanner: '排課',
+        navWorkout: '今日課表', navSummary: '結算雷達', navProfile: '身體設定', navPro: '方案',
         dayTitle: '星期四 • 下肢與核心', estTime: '預估 55 分鐘', cardio: '訓後坡度快走 20 分鐘',
         swapBtn: '器材被佔用？換啞鈴', swappedTag: '已換啞鈴替代', backBtn: '← 返回課表',
         lastLabel: '上次', warmup: '熱身組', finishWorkout: '完成今日訓練並結算',
@@ -200,7 +200,7 @@
       },
       'en': {
         langBtn: '繁中', themeDark: 'Dark', themeLight: 'Light', proOn: 'PRO', proOff: 'FREE',
-        navWorkout: 'Workout', navSummary: 'Radar', navProfile: 'Profile', navPro: 'Plans', navLibrary: 'Library', navPlanner: 'Plan',
+        navWorkout: 'Workout', navSummary: 'Radar', navProfile: 'Profile', navPro: 'Plans',
         dayTitle: 'Thursday • Lower & Core', estTime: 'Est. 55 mins', cardio: 'Post-lift incline walk 20m',
         swapBtn: 'Occupied? Swap DB', swappedTag: 'DB Swapped', backBtn: '← Back',
         lastLabel: 'Last', warmup: 'Warm-up', finishWorkout: 'Finish & View Summary',
@@ -281,7 +281,7 @@
 
     const DEFAULT_STATE = {
       lang: 'zh-Hant', unit: 'kg', theme: 'dark', isPro: false,
-      tab: 'workout', activeExerciseId: null, radarMode: 'overall',
+      tab: 'workout', activeExerciseId: null, radarMode: 'overall', generatedPlan: null,
       profile: { height: 172.5, weight: 73.8, bodyfat: 19.5, age: 33, sex: 'male', goal: 'cut' },
       swapped: {}, exercises: EXERCISES, streak: 4, durationMin: 52
     };
@@ -293,8 +293,8 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        const loaded = JSON.parse(raw);
-        return { ...structuredClone(DEFAULT_STATE), ...loaded, profile: { ...structuredClone(DEFAULT_STATE.profile), ...(loaded.profile || {}) } };
+        const saved = JSON.parse(raw);
+        return { ...structuredClone(DEFAULT_STATE), ...saved, profile: { ...DEFAULT_STATE.profile, ...(saved.profile || {}) }, swapped: saved.swapped || {}, exercises: Array.isArray(saved.exercises) ? saved.exercises : structuredClone(EXERCISES) };
       } catch { return structuredClone(DEFAULT_STATE); }
     }
     function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -318,9 +318,8 @@
       document.getElementById('nav-workout').textContent = t('navWorkout');
       document.getElementById('nav-summary').textContent = t('navSummary');
       document.getElementById('nav-profile').textContent = t('navProfile');
-      document.getElementById('nav-library').textContent = t('navLibrary');
-      document.getElementById('nav-planner').textContent = t('navPlanner');
       document.getElementById('nav-pro').textContent = t('navPro');
+      document.getElementById('nav-planner').textContent = '動作庫／排課';
       document.getElementById('timer-label').textContent = timerSec > 0 ? t('restLabel') : t('restDone');
       document.getElementById('btn-skip-timer').textContent = t('skip');
       document.getElementById('disclaimer').textContent = t('disclaimer');
@@ -339,7 +338,7 @@
     function toggleSetDone(exId, idx) {
       const ex = state.exercises.find(x => x.id === exId);
       const s = ex.sets[idx];
-      s.done = !s.done;
+            s.done = !s.done;
       saveState();
       if (s.done) startTimer(90);
       render();
@@ -509,7 +508,7 @@
       }
       const pct = Math.round((stats.doneSets / Math.max(1, stats.totalSets)) * 100);
       return `
-        <div class="card">
+              <div class="card">
           <div class="row">
             <div><div class="h2">${t('dayTitle')}</div><div class="muted">${t('estTime')} • ${t('cardio')}</div></div>
             <span class="tag">${pct}%</span>
@@ -587,6 +586,62 @@
       `;
     }
 
+    // APEX LOG exercise library and plan builder (add-on; keeps original workout storage)
+    const EXERCISE_LIBRARY = [
+      ['胸','平板啞鈴胸推','啞鈴','複合','胸大肌'],['胸','上斜啞鈴胸推','啞鈴','複合','上胸'],['胸','坐姿胸推機','機械','複合','胸大肌'],['胸','史密斯平板臥推','史密斯','複合','胸大肌'],['胸','滑輪夾胸','滑輪','孤立','胸大肌'],['胸','蝴蝶機夾胸','機械','孤立','胸大肌'],['胸','伏地挺身','徒手','複合','胸大肌'],
+      ['背','高位下拉','滑輪','複合','背闊肌'],['背','坐姿划船','機械','複合','背部中段'],['背','單臂啞鈴划船','啞鈴','複合','背闊肌'],['背','胸靠划船','機械','複合','背部中段'],['背','直臂下拉','滑輪','孤立','背闊肌'],['背','面拉','滑輪','孤立','後三角／上背'],
+      ['腿','腿推機','機械','複合','股四頭／臀'],['腿','高腳杯深蹲','啞鈴','複合','股四頭／臀'],['腿','史密斯深蹲','史密斯','複合','股四頭／臀'],['腿','羅馬尼亞硬舉','啞鈴','複合','腿後側／臀'],['腿','腿屈伸','機械','孤立','股四頭'],['腿','腿後勾','機械','孤立','腿後側'],['腿','臀推機','機械','複合','臀大肌'],['腿','站姿提踵','機械','孤立','小腿'],
+      ['肩','坐姿肩推','啞鈴','複合','前三角'],['肩','側平舉','啞鈴','孤立','中三角'],['肩','滑輪側平舉','滑輪','孤立','中三角'],['肩','反向飛鳥','機械','孤立','後三角'],
+      ['手臂','啞鈴彎舉','啞鈴','孤立','肱二頭肌'],['手臂','滑輪下壓','滑輪','孤立','肱三頭肌'],['手臂','槌式彎舉','啞鈴','孤立','肱肌'],['核心','平板支撐','徒手','核心','腹部'],['核心','死蟲式','徒手','核心','核心穩定']
+    ].map((x,i)=>({id:'lib'+i,muscle:x[0],name:x[1],equipment:x[2],type:x[3],target:x[4]}));
+
+    function generatePlan() {
+      const days = Math.max(2, Math.min(6, Number(document.getElementById('plan-days')?.value || 3)));
+      const mins = Math.max(30, Math.min(120, Number(document.getElementById('plan-mins')?.value || 60)));
+      const equipment = document.getElementById('plan-equipment')?.value || 'all';
+      const focus = document.getElementById('plan-focus')?.value || '均衡';
+      const allowed = equipment === 'all' ? EXERCISE_LIBRARY : EXERCISE_LIBRARY.filter(e => e.equipment === equipment || e.equipment === '徒手');
+      const groups = days <= 3 ? ['全身'] : days === 4 ? ['上肢','下肢','上肢','下肢'] : ['推','拉','腿','推','拉','腿'].slice(0,days);
+      const focusMuscle = focus === '胸部優先' ? '胸' : focus === '背部優先' ? '背' : focus === '腿部優先' ? '腿' : null;
+      const plan = groups.map((g,di)=>{
+        let pool;
+        if(g==='全身') pool=allowed.filter(e=>['胸','背','腿','肩','核心'].includes(e.muscle));
+        else if(g==='上肢') pool=allowed.filter(e=>['胸','背','肩','手臂'].includes(e.muscle));
+        else if(g==='下肢') pool=allowed.filter(e=>['腿','核心'].includes(e.muscle));
+        else if(g==='推') pool=allowed.filter(e=>['胸','肩','手臂'].includes(e.muscle));
+        else if(g==='拉') pool=allowed.filter(e=>['背','手臂'].includes(e.muscle));
+        else pool=allowed.filter(e=>['腿','核心'].includes(e.muscle));
+        const selected=[];
+        const preferred = focusMuscle && (g==='全身'||pool.some(e=>e.muscle===focusMuscle)) ? pool.filter(e=>e.muscle===focusMuscle) : [];
+        const ordered=[...preferred,...pool.filter(e=>!preferred.includes(e))];
+        const limit=mins<=40?4:mins<=60?5:6;
+        for(const e of ordered){ if(selected.length>=limit) break; if(!selected.some(x=>x.muscle===e.muscle && x.type===e.type)) selected.push(e); }
+        return {title:`第 ${di+1} 天｜${g}`,items:selected};
+      });
+      state.generatedPlan={days,mins,equipment,focus,plan}; saveState(); render();
+    }
+    function applyGeneratedPlan(dayIndex=0) {
+      const d=state.generatedPlan?.plan?.[dayIndex]; if(!d) return;
+      const chosen=d.items.slice(0,6).map((e,i)=>({id:'plan_'+e.id+'_'+Date.now()+'_'+i,name:{'zh-Hant':e.name,en:e.name},dbAlt:{'zh-Hant':e.name,en:e.name},muscle:{'zh-Hant':e.target,en:e.target},groupIndex:({'胸':0,'背':1,'腿':2,'肩':3,'手臂':4,'核心':5}[e.muscle]??0),last:'尚無紀錄',guide:{'zh-Hant':{steps:'先以可控制的活動範圍完成動作，保持穩定並避免借力。',cue:'感受目標肌群出力，保留約 2–3 下餘力。',mistake:'不要為了增加重量而犧牲動作控制。'},en:{steps:'Use a controlled range of motion and stable technique.',cue:'Target the intended muscle and keep 2–3 reps in reserve.',mistake:'Do not sacrifice control to lift heavier.'}},sets:[{kg:0,reps:10,warmup:false,done:false},{kg:0,reps:10,warmup:false,done:false},{kg:0,reps:10,warmup:false,done:false}]}));
+      state.exercises=chosen; state.activeExerciseId=null; state.tab='workout'; saveState(); render();
+    }
+    function renderPlanner() {
+      const plan=state.generatedPlan;
+      const q=(document.getElementById('library-search')?.value||'').trim().toLowerCase();
+      const muscle=document.getElementById('library-muscle')?.value||'全部';
+      const items=EXERCISE_LIBRARY.filter(e=>(muscle==='全部'||e.muscle===muscle)&&(!q||`${e.name} ${e.muscle} ${e.equipment} ${e.target}`.toLowerCase().includes(q)));
+      return `
+        <div class="card"><div class="h2">個人化課表產生器</div><div class="muted">依訓練頻率、時間、器材與偏重肌群建立建議課表。初次使用不會猜測你的工作重量。</div>
+          <div class="grid-2" style="margin-top:12px"><div><label class="field-label">每週訓練天數</label><select class="field" id="plan-days"><option value="2">2 天</option><option value="3" selected>3 天</option><option value="4">4 天</option><option value="5">5 天</option><option value="6">6 天</option></select></div><div><label class="field-label">單次可訓練時間</label><select class="field" id="plan-mins"><option value="40">約 40 分鐘</option><option value="60" selected>約 60 分鐘</option><option value="75">約 75 分鐘</option><option value="90">約 90 分鐘</option></select></div>
+          <div><label class="field-label">可用器材</label><select class="field" id="plan-equipment"><option value="all">綜合健身房</option><option value="啞鈴">啞鈴為主</option><option value="機械">固定式器材</option><option value="滑輪">滑輪為主</option><option value="徒手">徒手為主</option></select></div><div><label class="field-label">訓練偏重</label><select class="field" id="plan-focus"><option>均衡</option><option>胸部優先</option><option>背部優先</option><option>腿部優先</option></select></div></div>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="generatePlan()">產生我的每週課表</button>
+        </div>
+        ${plan?`<div class="card"><div class="h2">你的建議課表</div><div class="small-note">${plan.days} 天／週・每次約 ${plan.mins} 分鐘・${plan.focus}。重量請先保守選擇，以能保留 2–3 下餘力為準。</div>${plan.plan.map((d,i)=>`<div class="plan-day"><strong>${d.title}</strong>${d.items.map(e=>`<div class="row" style="padding:6px 0"><span>${e.name}</span><span class="pill">3 組 × 8–12 下</span></div>`).join('')}<button class="btn btn-ghost btn-sm" onclick="applyGeneratedPlan(${i})">套用這天到今日課表</button></div>`).join('')}</div>`:''}
+        <div class="card"><div class="h2">動作資料庫 <span class="tag">${EXERCISE_LIBRARY.length} 個動作</span></div><input class="field" id="library-search" placeholder="搜尋動作、肌群或器材" oninput="renderLibraryResults()"/><select class="field" id="library-muscle" style="margin-top:8px" onchange="renderLibraryResults()"><option>全部</option>${['胸','背','腿','肩','手臂','核心'].map(x=>`<option>${x}</option>`).join('')}</select><div id="library-results" class="exercise-list">${items.map(e=>`<div class="library-item"><strong>${e.name}</strong><div class="pill-row"><span class="pill">${e.muscle}</span><span class="pill">${e.equipment}</span><span class="pill">${e.target}</span></div></div>`).join('')}</div></div>
+      `;
+    }
+    function renderLibraryResults(){const box=document.getElementById('library-results');if(!box)return;const q=(document.getElementById('library-search')?.value||'').trim().toLowerCase();const m=document.getElementById('library-muscle')?.value||'全部';const a=EXERCISE_LIBRARY.filter(e=>(m==='全部'||e.muscle===m)&&(!q||`${e.name} ${e.muscle} ${e.equipment} ${e.target}`.toLowerCase().includes(q)));box.innerHTML=a.map(e=>`<div class="library-item"><strong>${e.name}</strong><div class="pill-row"><span class="pill">${e.muscle}</span><span class="pill">${e.equipment}</span><span class="pill">${e.target}</span></div></div>`).join('')||'<div class="muted">沒有符合的動作</div>';}
+
     function renderPro() {
       return `
         <div class="card">
@@ -603,58 +658,12 @@
       `;
     }
 
-
-    // Expanded exercise library and deterministic workout planner.
-    const EXERCISE_LIBRARY = [
-      ['chest-press','胸推機','Machine Chest Press','胸','Chest','器械','Machine','胸','平推；肩胛穩定、手肘約 30–60 度，不聳肩。','控制回程，不要讓肩膀向前頂。','啞鈴平推、伏地挺身'],
-      ['incline-db','上斜啞鈴臥推','Incline Dumbbell Press','上胸','Upper chest','啞鈴','Dumbbell','胸','椅背約 20–35 度，啞鈴落在上胸兩側，再向上推。','避免椅背過陡及聳肩。','上斜胸推機、低到高滑輪夾胸'],
-      ['flat-db','平板啞鈴臥推','Flat Dumbbell Press','胸','Chest','啞鈴','Dumbbell','胸','肩胛微收穩定，手腕在手肘上方，控制下放。','不要彈震或過度伸展肩關節。','胸推機、槓鈴臥推'],
-      ['cable-fly','滑輪夾胸','Cable Fly','胸','Chest','滑輪','Cable','胸','手肘微彎固定，雙手向身體前方合攏。','不要用身體前後晃動帶動重量。','蝴蝶機夾胸、啞鈴飛鳥'],
-      ['lat-pulldown','滑輪下拉','Lat Pulldown','背闊肌','Lats','滑輪','Cable','背','胸口微抬，手肘往身體兩側下拉。','避免聳肩、後仰借力。','輔助引體向上、單臂下拉'],
-      ['seated-row','坐姿划船','Seated Cable Row','背中部','Mid back','滑輪','Cable','背','軀幹穩定，手肘向後帶，短暫停頓再回放。','不要大幅度後仰或聳肩。','胸靠划船機、單臂啞鈴划船'],
-      ['chest-row','胸靠划船機','Chest-Supported Row','背中部','Mid back','器械','Machine','背','胸口貼靠墊，手肘向後拉並控制回程。','不要抬胸離開靠墊。','坐姿划船、啞鈴划船'],
-      ['shoulder-press','坐姿肩推機','Machine Shoulder Press','肩','Shoulders','器械','Machine','肩','手肘略在身體前方，向上推但不聳肩。','避免下背過度拱起。','啞鈴肩推'],
-      ['lateral-raise','啞鈴側平舉','Dumbbell Lateral Raise','三角肌中束','Side delts','啞鈴','Dumbbell','肩','手肘微彎，手臂向側方抬至肩附近。','不要甩動或聳肩。','滑輪側平舉、側平舉機'],
-      ['rear-delt','反向飛鳥機','Reverse Pec Deck','三角肌後束','Rear delts','器械','Machine','肩','胸口貼靠墊，手臂向外打開。','避免用斜方肌聳肩代償。','繩索面拉、俯身飛鳥'],
-      ['leg-press','腿推機','Leg Press','股四頭肌／臀','Quads / Glutes','器械','Machine','腿','腳掌穩定踩踏，下降至骨盆仍能貼靠椅背的深度。','膝蓋方向跟腳尖一致，不鎖死膝蓋。','高腳杯深蹲'],
-      ['rdl-db','啞鈴羅馬尼亞硬舉','Dumbbell Romanian Deadlift','腿後側／臀','Hamstrings / Glutes','啞鈴','Dumbbell','腿','膝微彎、髖部向後折，背部維持中立。','不要把動作做成深蹲或圓背。','史密斯羅馬尼亞硬舉'],
-      ['leg-curl','腿後勾機','Seated Leg Curl','腿後側','Hamstrings','器械','Machine','腿','髖部穩定，腳跟向臀部方向彎曲。','避免快速甩動重量。','趴姿腿後勾'],
-      ['leg-extension','腿伸展機','Leg Extension','股四頭肌','Quads','器械','Machine','腿','膝關節伸直至舒適位置，控制下降。','不要用慣性踢起。','分腿蹲'],
-      ['calf','站姿提踵','Standing Calf Raise','小腿','Calves','器械','Machine','腿','腳跟緩慢下降，再以腳掌推起。','避免彈震，底部稍作伸展。','坐姿提踵'],
-      ['curl','啞鈴彎舉','Dumbbell Curl','二頭肌','Biceps','啞鈴','Dumbbell','手臂','手肘靠近身體，屈肘舉起並慢慢放下。','避免身體後仰借力。','滑輪彎舉'],
-      ['pushdown','繩索下壓','Cable Triceps Pushdown','三頭肌','Triceps','滑輪','Cable','手臂','手肘固定在身體兩側，向下伸肘。','不要讓肩膀跟著前後擺動。','過頭繩索伸展'],
-      ['plank','平板支撐','Plank','核心','Core','徒手','Bodyweight','核心','頭、軀幹、骨盆維持一直線，腹部持續出力。','避免塌腰或臀部過高。','死蟲式'],
-      ['deadbug','死蟲式','Dead Bug','核心','Core','徒手','Bodyweight','核心','腰背穩定貼近地面，對側手腳慢慢延伸。','腰椎不要拱起。','鳥狗式'],
-      ['walk','跑步機快走','Treadmill Incline Walk','心肺','Cardio','有氧','Cardio','有氧','選擇可持續對話的速度與坡度。','不必扶握把硬撐高坡度。','腳踏車、橢圓機']
-    ].map(a=>({id:a[0],zh:a[1],en:a[2],muscleZh:a[3],muscleEn:a[4],gearZh:a[5],gearEn:a[6],group:a[7],steps:a[8],mistake:a[9],alternatives:a[10]}));
-
-    if (!state.planner) state.planner = { days:4, minutes:60, focus:'胸部優先', gear:'綜合器材', level:'一般訓練', restrictions:'' };
-    if (!state.librarySearch) state.librarySearch = '';
-
-    function renderLibrary() {
-      const q = (state.librarySearch || '').trim().toLowerCase();
-      const list = EXERCISE_LIBRARY.filter(x => !q || [x.zh,x.en,x.muscleZh,x.gearZh,x.alternatives].join(' ').toLowerCase().includes(q));
-      return `<div class="card"><div class="h2">動作資料庫</div><div class="small-note">依動作名稱、肌群或器材搜尋。點選動作可查看執行重點與替代動作。</div><div class="field"><input class="input" placeholder="搜尋：胸推、背、啞鈴⋯⋯" value="${escapeHtml(state.librarySearch||'')}" oninput="state.librarySearch=this.value;renderLibraryResults()"></div><div id="library-results">${libraryCards(list)}</div></div>`;
-    }
-    function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-    function libraryCards(list){return list.map(x=>`<div class="card exercise-library-card" onclick="showExerciseInfo('${x.id}')"><div class="row"><strong>${state.lang==='en'?x.en:x.zh}</strong><span class="tag">${state.lang==='en'?x.muscleEn:x.muscleZh}</span></div><div class="exercise-meta"><span class="tag">${state.lang==='en'?x.gearEn:x.gearZh}</span></div></div>`).join('') || '<p class="muted">找不到符合的動作。</p>';}
-    function renderLibraryResults(){const q=(state.librarySearch||'').trim().toLowerCase();const list=EXERCISE_LIBRARY.filter(x=>!q||[x.zh,x.en,x.muscleZh,x.gearZh,x.alternatives].join(' ').toLowerCase().includes(q));document.getElementById('library-results').innerHTML=libraryCards(list);}
-    function showExerciseInfo(id){const x=EXERCISE_LIBRARY.find(v=>v.id===id);if(!x)return;document.getElementById('modal-body').innerHTML=`<div class="row"><strong>${state.lang==='en'?x.en:x.zh}</strong><button class="chip" onclick="closeModal()">✕</button></div><p class="muted">${state.lang==='en'?x.muscleEn:x.muscleZh} · ${state.lang==='en'?x.gearEn:x.gearZh}</p><div class="stat-box"><strong>動作重點</strong><p class="small-note">${x.steps}</p></div><div class="stat-box" style="margin-top:8px"><strong>常見錯誤</strong><p class="small-note">${x.mistake}</p></div><div class="stat-box" style="margin-top:8px"><strong>替代動作</strong><p class="small-note">${x.alternatives}</p></div><button class="btn btn-primary" style="margin-top:12px" onclick="closeModal()">知道了</button>`;document.getElementById('modal').classList.add('show');}
-
-    function renderPlanner(){const p=state.planner;return `<div class="card"><div class="h2">自動課表規劃</div><p class="small-note">依每週訓練天數、單次時間、器材與偏重肌群，產生可直接套用的建議課表。這是可解釋的規則排課，不會假裝替你測出訓練重量。</p><div class="grid-2"><div class="field"><label>每週訓練天數</label><select class="input" onchange="plannerSet('days',+this.value)">${[2,3,4,5,6].map(n=>`<option value="${n}" ${p.days===n?'selected':''}>${n} 天</option>`).join('')}</select></div><div class="field"><label>每次可訓練時間</label><select class="input" onchange="plannerSet('minutes',+this.value)">${[40,50,60,75,90].map(n=>`<option value="${n}" ${p.minutes===n?'selected':''}>${n} 分鐘</option>`).join('')}</select></div><div class="field"><label>訓練經驗</label><select class="input" onchange="plannerSet('level',this.value)">${['新手','一般訓練','進階'].map(n=>`<option ${p.level===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>器材條件</label><select class="input" onchange="plannerSet('gear',this.value)">${['綜合器材','只有啞鈴','徒手'].map(n=>`<option ${p.gear===n?'selected':''}>${n}</option>`).join('')}</select></div></div><div class="field"><label>訓練偏重</label><select class="input" onchange="plannerSet('focus',this.value)">${['均衡發展','胸部優先','背部優先','下肢優先'].map(n=>`<option ${p.focus===n?'selected':''}>${n}</option>`).join('')}</select></div><div class="field"><label>不適合／想避開的動作（選填）</label><input class="input" value="${escapeHtml(p.restrictions)}" placeholder="例如：深蹲、跳躍" onchange="plannerSet('restrictions',this.value)"></div><button class="btn btn-primary" onclick="generatePlan()">產生我的課表</button></div>${state.generatedPlan?renderGeneratedPlan():''}<div class="card"><strong>安全與重量設定</strong><p class="small-note">初次使用新動作，先用能穩定完成目標次數、並保留約 2–3 下餘力的重量。若動作引起疼痛，停止該動作並改用不會引起疼痛的替代方式；不要依身高體重直接推算工作重量。</p></div>`;}
-    function plannerSet(k,v){state.planner[k]=v;saveState();}
-    function pickGroup(group,gear){let pool=EXERCISE_LIBRARY.filter(x=>x.group===group);if(gear==='只有啞鈴')pool=pool.filter(x=>['啞鈴','徒手'].includes(x.gearZh));if(gear==='徒手')pool=pool.filter(x=>x.gearZh==='徒手'||x.group==='核心');return pool;}
-    function generatePlan(){const p=state.planner;const split={2:[['胸','背','肩','手臂','核心'],['腿','背','胸','核心']],3:[['胸','肩','手臂'],['腿','核心'],['背','胸','手臂']],4:[['胸','肩','三頭'],['背','二頭','核心'],['腿','核心'],['胸','背','肩']],5:[['胸','三頭'],['背','二頭'],['腿','核心'],['肩','胸'],['背','手臂']],6:[['胸','三頭'],['背','二頭'],['腿','核心'],['胸','肩'],['背','手臂'],['腿','核心']]};let days=split[p.days]||split[4];if(p.focus==='胸部優先')days=days.map((d,i)=>i===0?['胸','肩','三頭']:i===days.length-1?['胸','背','肩']:d);if(p.focus==='背部優先')days=days.map((d,i)=>i===0?['背','二頭','胸']:d);if(p.focus==='下肢優先')days=days.map((d,i)=>i===0?['腿','核心']:d);const gear=p.gear;const restriction=(p.restrictions||'').toLowerCase();const plan=days.map((groups,i)=>{let selected=[];groups.forEach(g=>{let key=['二頭','三頭','手臂'].includes(g)?'手臂':g;let pool=EXERCISE_LIBRARY.filter(x=>x.group===key);if(gear==='只有啞鈴')pool=pool.filter(x=>['啞鈴','徒手'].includes(x.gearZh));if(gear==='徒手')pool=pool.filter(x=>x.gearZh==='徒手');pool=pool.filter(x=>!(restriction&&[x.zh,x.en].join(' ').toLowerCase().includes(restriction)));if(pool.length){const chosen=pool[(i+groups.indexOf(g))%pool.length];if(!selected.some(a=>a.id===chosen.id))selected.push(chosen);}});return {title:`第 ${i+1} 天`,groups,exercises:selected.slice(0, p.minutes<=50?4:5).map(x=>({id:x.id,sets: x.group==='胸'&&p.focus==='胸部優先'?4:3,reps:x.group==='核心'?'30–45 秒':'8–12',rest:x.group==='核心'?'45–60 秒':'90–120 秒'}))};});state.generatedPlan=plan;saveState();render();}
-    function renderGeneratedPlan(){return `<div class="card"><div class="row"><div class="h2">建議課表</div><span class="tag">${state.planner.days} 天／週</span></div>${state.generatedPlan.map((d,i)=>`<div class="stat-box" style="margin:8px 0"><strong>${d.title}</strong><div class="small-note">${d.exercises.map(e=>{const x=EXERCISE_LIBRARY.find(a=>a.id===e.id);return `${state.lang==='en'?x.en:x.zh}　${e.sets} 組 × ${e.reps}　休息 ${e.rest}`;}).join('<br>')}</div><button class="chip" style="margin-top:9px" onclick="applyPlanDay(${i})">套用到今日訓練</button></div>`).join('')}<button class="btn btn-ghost" onclick="state.generatedPlan=null;saveState();render()">清除產生結果</button></div>`;}
-    function applyPlanDay(i){const d=state.generatedPlan?.[i];if(!d)return;state.exercises=d.exercises.map(e=>{const x=EXERCISE_LIBRARY.find(a=>a.id===e.id);return {id:x.id,name:{'zh-Hant':x.zh,en:x.en},dbAlt:{'zh-Hant':x.alternatives.split('、')[0],en:x.alternatives.split(',')[0]},muscle:{'zh-Hant':x.muscleZh,en:x.muscleEn},groupIndex:({胸:0,背:1,腿:2,肩:3,手臂:4,核心:5,有氧:5})[x.group]??0,last:'—',guide:{'zh-Hant':{steps:x.steps,cue:'控制動作並保持目標肌群出力。',mistake:x.mistake},en:{steps:x.steps,cue:'Control the movement and focus on the target muscle.',mistake:x.mistake}},sets:Array.from({length:e.sets},()=>({kg:0,reps:parseInt(e.reps)||10,warmup:false,done:false}))};});state.swapped={};state.activeExerciseId=null;state.tab='workout';saveState();render();}
-
     function render() {
       applyChrome();
       const view = document.getElementById('view');
       if (state.tab === 'workout') view.innerHTML = renderWorkout();
       else if (state.tab === 'summary') view.innerHTML = renderSummary();
       else if (state.tab === 'profile') view.innerHTML = renderProfile();
-      else if (state.tab === 'library') view.innerHTML = renderLibrary();
       else if (state.tab === 'planner') view.innerHTML = renderPlanner();
       else view.innerHTML = renderPro();
     }
