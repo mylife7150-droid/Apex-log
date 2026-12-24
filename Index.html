@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX LOG — Gym Prototype</title>
+  <style>
+    :root {
+      --bg: #0D0D0F;
+      --surface: #1C1C1E;
+      --surface-2: #262629;
+      --text: #F5F5F7;
+      --muted: #9A9AA0;
+      --border: rgba(255,255,255,0.09);
+      --accent: #A3E635;
+      --accent-ink: #0D0D0F;
+      --danger: #F87171;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --ghost-line: rgba(255,255,255,0.35);
+    }
+    html[data-theme="light"] {
+      --bg: #F5F5F7;
+      --surface: #FFFFFF;
+      --surface-2: #ECECEF;
+      --text: #111114;
+      --muted: #5C5C66;
+      --border: rgba(0,0,0,0.08);
+      --accent: #16A34A;
+      --accent-ink: #FFFFFF;
+      --danger: #DC2626;
+      --shadow: 0 10px 24px rgba(17,17,20,0.07);
+      --ghost-line: rgba(17,17,20,0.35);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto Sans TC", "Segoe UI", sans-serif;
+      padding-bottom: 112px;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .app { max-width: 520px; margin: 0 auto; padding: 16px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 14px;
+    }
+    .brand { font-weight: 800; font-size: 20px; letter-spacing: 0.4px; }
+    .brand span { color: var(--accent); }
+    .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, input, select { font-family: inherit; }
+    .chip {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .h2 { font-size: 17px; font-weight: 700; margin: 0 0 8px; }
+    .btn {
+      width: 100%; border: none; border-radius: 14px; padding: 13px 16px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { width: auto; padding: 8px 12px; font-size: 12px; border-radius: 10px; }
+    .progress-track {
+      width: 100%; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 8px;
+    }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+    .exercise-card { cursor: pointer; transition: transform 0.12s ease; }
+    .exercise-card:active { transform: scale(0.99); }
+    .set-row {
+      display: grid; grid-template-columns: 56px 1fr 1fr auto; gap: 8px; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .set-row:last-child { border-bottom: none; }
+    .input {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 10px; font-size: 15px; font-weight: 700; text-align: center;
+    }
+    .check-btn {
+      width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--accent);
+      background: transparent; color: var(--accent); font-size: 18px; font-weight: 800; cursor: pointer;
+    }
+    .check-btn.done { background: var(--accent); color: var(--accent-ink); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box { background: var(--surface-2); border-radius: 14px; padding: 12px; }
+    .stat-val { font-size: 20px; font-weight: 800; margin-top: 4px; }
+    .nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(14px); border-top: 1px solid var(--border); z-index: 20;
+    }
+    .nav-inner { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+    .nav button {
+      background: none; border: none; color: var(--muted); padding: 12px 6px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .nav button.active { color: var(--accent); }
+    .timer-bar {
+      position: fixed; left: 12px; right: 12px; bottom: 66px; max-width: 496px; margin: 0 auto;
+      background: var(--surface); border: 2px solid var(--accent); border-radius: 18px;
+      padding: 12px 14px; box-shadow: var(--shadow); z-index: 30; display: none;
+    }
+    .timer-bar.show { display: block; }
+    .timer-bar.alert { animation: flash 0.45s alternate 6; }
+    @keyframes flash { from { background: var(--surface); } to { background: var(--accent); } }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      width: 100%; max-width: 480px; max-height: 88vh; overflow: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+    }
+    .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 14px; line-height: 1.5; }
+    .tag { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--accent); }
+    svg.radar { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">APEX <span>LOG</span></div>
+      <div class="toolbar">
+        <button class="chip" id="btn-lang"></button>
+        <button class="chip" id="btn-unit"></button>
+        <button class="chip" id="btn-theme"></button>
+        <button class="chip" id="btn-pro"></button>
+      </div>
+    </header>
+    <main id="view"></main>
+    <div class="disclaimer" id="disclaimer"></div>
+  </div>
+
+  <div class="timer-bar" id="timer-bar">
+    <div class="row">
+      <div>
+        <div class="muted" id="timer-label"></div>
+        <div style="font-size:26px;font-weight:900;color:var(--accent);" id="timer-clock">01:30</div>
+      </div>
+      <div class="toolbar">
+        <button class="chip" onclick="adjustTimer(-15)">-15s</button>
+        <button class="chip" onclick="adjustTimer(15)">+15s</button>
+        <button class="chip active" onclick="stopTimer()" id="btn-skip-timer"></button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-inner">
+      <button data-tab="workout" onclick="switchTab('workout')" id="nav-workout"></button>
+      <button data-tab="summary" onclick="switchTab('summary')" id="nav-summary"></button>
+      <button data-tab="profile" onclick="switchTab('profile')" id="nav-profile"></button>
+      <button data-tab="pro" onclick="switchTab('pro')" id="nav-pro"></button>
+    </div>
+  </nav>
+
+  <div class="modal-backdrop" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modal-body"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'apex_log_proto_v1';
+    const I18N = {
+      'zh-Hant': {
+        langBtn: 'EN', themeDark: '深色', themeLight: '淺色', proOn: 'PRO', proOff: 'FREE',
+        navWorkout: '今日課表', navSummary: '結算雷達', navProfile: '身體設定', navPro: '方案',
+        dayTitle: '星期四 • 下肢與核心', estTime: '預估 55 分鐘', cardio: '訓後坡度快走 20 分鐘',
+        swapBtn: '器材被佔用？換啞鈴', swappedTag: '已換啞鈴替代', backBtn: '← 返回課表',
+        lastLabel: '上次', warmup: '熱身組', finishWorkout: '完成今日訓練並結算',
+        restLabel: '組間休息倒數', restDone: '休息結束！可以開始下一組了', skip: '略過',
+        guideTitle: '詳細發力教學', steps: '動作步驟', cue: '感受度提示', mistake: '常見錯誤',
+        volume: '總訓練容量', duration: '訓練時長', calories: '動態消耗', setsDone: '完成組數', streak: '連續天數',
+        radarOverall: '綜合表現', radarMuscle: '肌群分佈', shareCard: '分享打卡卡',
+        exportPoster: '暗黑 9:16 海報', exportGhost: '透明疊圖卡', exportPro30: '30天疊圖(Pro)',
+        proHint: 'Pro 鎖定：完整歷史趨勢、30 天六邊形疊圖、多套週期課表與雲端備份',
+        height: '身高 (cm)', weight: '體重 (kg)', bodyfat: '體脂肪 (%)', age: '年齡', sex: '性別',
+        male: '男', female: '女', goal: '訓練目標', goalCut: '減脂增肌', goalBulk: '純增肌',
+        disclaimer: '本建議與熱量數據僅供參考，請依自身體能狀況調整。',
+        axesOverall: ['力量 PR', '容量', '耐力', '紀律', '進步率', '完成度'],
+        axesMuscle: ['胸', '背', '腿', '肩', '手臂', '核心']
+      },
+      'en': {
+        langBtn: '繁中', themeDark: 'Dark', themeLight: 'Light', proOn: 'PRO', proOff: 'FREE',
+        navWorkout: 'Workout', navSummary: 'Radar', navProfile: 'Profile', navPro: 'Plans',
+        dayTitle: 'Thursday • Lower & Core', estTime: 'Est. 55 mins', cardio: 'Post-lift incline walk 20m',
+        swapBtn: 'Occupied? Swap DB', swappedTag: 'DB Swapped', backBtn: '← Back',
+        lastLabel: 'Last', warmup: 'Warm-up', finishWorkout: 'Finish & View Summary',
+        restLabel: 'Rest Timer', restDone: 'Rest over! Time for the next set.', skip: 'Skip',
+        guideTitle: 'Form Guide', steps: 'Steps', cue: 'Mind-Muscle Cue', mistake: 'Common Mistake',
+        volume: 'Total Volume', duration: 'Duration', calories: 'Active kcal', setsDone: 'Sets Done', streak: 'Streak',
+        radarOverall: 'Performance', radarMuscle: 'Muscles', shareCard: 'Share Card',
+        exportPoster: 'Dark 9:16', exportGhost: 'Transparent', exportPro30: '30d Overlay (Pro)',
+        proHint: 'Pro includes: Full history, 30-day radar overlay, periodized plans & cloud sync',
+        height: 'Height (cm)', weight: 'Weight (kg)', bodyfat: 'Body Fat (%)', age: 'Age', sex: 'Sex',
+        male: 'Male', female: 'Female', goal: 'Goal', goalCut: 'Recomp', goalBulk: 'Hypertrophy',
+        disclaimer: 'For reference only. Please adjust according to your physical condition.',
+        axesOverall: ['Strength', 'Volume', 'Endurance', 'Streak', 'Progress', 'Adherence'],
+        axesMuscle: ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core']
+      }
+    };
+
+    const EXERCISES = [
+      {
+        id: 'rdl', name: { 'zh-Hant': '史密斯羅馬尼亞硬舉', 'en': 'Smith RDL' },
+        dbAlt: { 'zh-Hant': '啞鈴羅馬尼亞硬舉', 'en': 'Dumbbell RDL' },
+        muscle: { 'zh-Hant': '腿後側／臀部', 'en': 'Hamstrings / Glutes' },
+        groupIndex: 2, last: '80kg × 10',
+        guide: {
+          'zh-Hant': { steps: '微彎膝蓋，臀部向後推至腿後有張力，保持脊椎中立後髖伸回正。', cue: '感受大腿後側拉長與收縮。', mistake: '圓背或過度仰頭。' },
+          'en': { steps: 'Soft knees, hinge hips back until hamstring stretch, drive hips forward.', cue: 'Feel tension along hamstrings & glutes.', mistake: 'Rounding lower back.' }
+        },
+        sets: [
+          { kg: 40, reps: 12, warmup: true, done: true },
+          { kg: 80, reps: 10, warmup: false, done: true },
+          { kg: 85, reps: 9, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'press', name: { 'zh-Hant': '平板槓鈴臥推', 'en': 'Barbell Bench Press' },
+        dbAlt: { 'zh-Hant': '啞鈴平板臥推', 'en': 'Dumbbell Bench Press' },
+        muscle: { 'zh-Hant': '胸大肌', 'en': 'Chest' },
+        groupIndex: 0, last: '70kg × 8',
+        guide: {
+          'zh-Hant': { steps: '肩胛後收下沉，槓鈴下放至胸線下方，向上推起不鎖死。', cue: '雙手像要把槓鈴折彎。', mistake: '手肘過度外展 90 度。' },
+          'en': { steps: 'Retract shoulder blades, lower to lower chest, press up.', cue: 'Cue bending the bar slightly.', mistake: 'Flaring elbows to 90°.' }
+        },
+        sets: [
+          { kg: 70, reps: 8, warmup: false, done: true },
+          { kg: 70, reps: 8, warmup: false, done: false },
+          { kg: 65, reps: 10, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'row', name: { 'zh-Hant': '坐姿划船機', 'en': 'Seated Cable Row' },
+        dbAlt: { 'zh-Hant': '單臂啞鈴划船', 'en': 'Single-Arm DB Row' },
+        muscle: { 'zh-Hant': '背闊肌', 'en': 'Back' },
+        groupIndex: 1, last: '55kg × 12',
+        guide: {
+          'zh-Hant': { steps: '核心穩定，手肘貼近身體向後拉，停頓一秒再回放。', cue: '用大臂帶動而非聳肩。', mistake: '上半身過度前後晃動。' },
+          'en': { steps: 'Brace core, pull elbows back along torso, pause briefly.', cue: 'Lead with elbows, not traps.', mistake: 'Excessive torso swing.' }
+        },
+        sets: [
+          { kg: 55, reps: 12, warmup: false, done: false },
+          { kg: 55, reps: 11, warmup: false, done: false }
+        ]
+      },
+      {
+        id: 'ohp', name: { 'zh-Hant': '坐姿推肩機', 'en': 'Seated Shoulder Press' },
+        dbAlt: { 'zh-Hant': '啞鈴坐姿推舉', 'en': 'Dumbbell Shoulder Press' },
+        muscle: { 'zh-Hant': '三角肌前中束', 'en': 'Shoulders' },
+        groupIndex: 3, last: '32kg × 10',
+        guide: {
+          'zh-Hant': { steps: '肋骨下壓，向上推至手臂微彎，控制下放。', cue: '肩膀沉穩不聳肩。', mistake: '下背拱起代償。' },
+          'en': { steps: 'Ribs down, press overhead without locking, control descent.', cue: 'Keep shoulders packed.', mistake: 'Hyperextending lower back.' }
+        },
+        sets: [
+          { kg: 32, reps: 10, warmup: false, done: false },
+          { kg: 32, reps: 10, warmup: false, done: false }
+        ]
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      lang: 'zh-Hant', unit: 'kg', theme: 'dark', isPro: false,
+      tab: 'workout', activeExerciseId: null, radarMode: 'overall',
+      profile: { height: 172.5, weight: 73.8, bodyfat: 19.5, age: 33, sex: 'male', goal: 'cut' },
+      swapped: {}, exercises: EXERCISES, streak: 4, durationMin: 52
+    };
+
+    let state = loadState();
+    let timerSec = 0, timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+      } catch { return structuredClone(DEFAULT_STATE); }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function t(key) { return I18N[state.lang][key]; }
+    function fmtWeight(kg) {
+      return state.unit === 'lb' ? (kg * 2.20462).toFixed(1) : Number(kg).toFixed(1).replace(/\.0$/, '');
+    }
+    function toKg(val) {
+      const n = parseFloat(val) || 0;
+      return state.unit === 'lb' ? n / 2.20462 : n;
+    }
+
+    function applyChrome() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('btn-lang').textContent = t('langBtn');
+      document.getElementById('btn-unit').textContent = state.unit.toUpperCase();
+      document.getElementById('btn-theme').textContent = state.theme === 'dark' ? t('themeLight') : t('themeDark');
+      const proBtn = document.getElementById('btn-pro');
+      proBtn.textContent = state.isPro ? t('proOn') : t('proOff');
+      proBtn.classList.toggle('active', state.isPro);
+      document.getElementById('nav-workout').textContent = t('navWorkout');
+      document.getElementById('nav-summary').textContent = t('navSummary');
+      document.getElementById('nav-profile').textContent = t('navProfile');
+      document.getElementById('nav-pro').textContent = t('navPro');
+      document.getElementById('timer-label').textContent = timerSec > 0 ? t('restLabel') : t('restDone');
+      document.getElementById('btn-skip-timer').textContent = t('skip');
+      document.getElementById('disclaimer').textContent = t('disclaimer');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    }
+
+    document.getElementById('btn-lang').onclick = () => { state.lang = state.lang === 'zh-Hant' ? 'en' : 'zh-Hant'; saveState(); render(); };
+    document.getElementById('btn-unit').onclick = () => { state.unit = state.unit === 'kg' ? 'lb' : 'kg'; saveState(); render(); };
+    document.getElementById('btn-theme').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); render(); };
+    document.getElementById('btn-pro').onclick = () => { state.isPro = !state.isPro; saveState(); render(); };
+
+    function switchTab(tab) { state.tab = tab; state.activeExerciseId = null; saveState(); render(); }
+    function openExercise(id) { state.activeExerciseId = id; saveState(); render(); }
+    function toggleSwap(e, id) { e.stopPropagation(); state.swapped[id] = !state.swapped[id]; saveState(); render(); }
+
+    function toggleSetDone(exId, idx) {
+      const ex = state.exercises.find(x => x.id === exId);
+      const s = ex.sets[idx];
+      s.done = !s.done;
+      saveState();
+      if (s.done) startTimer(90);
+      render();
+    }
+    function updateSet(exId, idx, field, val) {
+      const ex = state.exercises.find(x => x.id === exId);
+      ex.sets[idx][field] = field === 'kg' ? toKg(val) : Math.max(0, parseInt(val || 0, 10));
+      saveState();
+    }
+    function toggleWarmup(exId, idx) {
+      const ex = state.exercises.find(x => x.id === exId);
+      ex.sets[idx].warmup = !ex.sets[idx].warmup;
+      saveState();
+      render();
+    }
+
+    function startTimer(sec) {
+      clearInterval(timerInterval);
+      timerSec = sec;
+      const bar = document.getElementById('timer-bar');
+      bar.classList.add('show');
+      bar.classList.remove('alert');
+      updateClock();
+      timerInterval = setInterval(() => {
+        timerSec -= 1;
+        updateClock();
+        if (timerSec <= 0) {
+          clearInterval(timerInterval);
+          timerSec = 0;
+          bar.classList.add('alert');
+          document.getElementById('timer-label').textContent = t('restDone');
+          beep();
+        }
+      }, 1000);
+    }
+    function adjustTimer(delta) { timerSec = Math.max(0, timerSec + delta); updateClock(); }
+    function stopTimer() { clearInterval(timerInterval); timerSec = 0; document.getElementById('timer-bar').classList.remove('show', 'alert'); }
+    function updateClock() {
+      const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+      const s = String(timerSec % 60).padStart(2, '0');
+      document.getElementById('timer-clock').textContent = `${m}:${s}`;
+    }
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 880;
+        o.connect(ctx.destination); o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 260);
+      } catch {}
+    }
+
+    function calcStats() {
+      let volKg = 0, doneSets = 0, totalSets = 0;
+      const muscleVol = [0, 0, 0, 0, 0, 0];
+      state.exercises.forEach(ex => {
+        ex.sets.forEach(s => {
+          totalSets++;
+          if (s.done) {
+            doneSets++;
+            if (!s.warmup) {
+              const v = s.kg * s.reps;
+              volKg += v;
+              muscleVol[ex.groupIndex] += v;
+            }
+          }
+        });
+      });
+      const kcal = Math.round(volKg * 0.045 + 140);
+      return { volKg, doneSets, totalSets, kcal, muscleVol };
+    }
+
+    function radarSvg(values, labels, showGhost = false) {
+      const cx = 170, cy = 155, r = 102;
+      const pt = (i, ratio) => {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / 6;
+        return [cx + Math.cos(angle) * r * ratio, cy + Math.sin(angle) * r * ratio];
+      };
+      const rings = [0.33, 0.66, 1].map(ratio =>
+        `<polygon points="${[0,1,2,3,4,5].map(i => pt(i, ratio).join(',')).join(' ')}" fill="none" stroke="var(--border)" stroke-width="1"/>`
+      ).join('');
+      const axes = [0,1,2,3,4,5].map(i => {
+        const [x, y] = pt(i, 1);
+        const [lx, ly] = pt(i, 1.24);
+        return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--border)"/>
+                <text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="12" font-weight="700">${labels[i]}</text>`;
+      }).join('');
+      const poly = values.map((v, i) => pt(i, Math.max(0.18, Math.min(1, v))).join(',')).join(' ');
+      const ghost = showGhost
+        ? `<polygon points="${[0.62,0.58,0.55,0.65,0.52,0.7].map((v,i)=>pt(i,v).join(',')).join(' ')}" fill="none" stroke="var(--ghost-line)" stroke-width="2" stroke-dasharray="5 5"/>`
+        : '';
+      return `<svg class="radar" viewBox="0 0 340 310">
+        ${rings}${axes}${ghost}
+        <polygon points="${poly}" fill="color-mix(in srgb, var(--accent) 28%, transparent)" stroke="var(--accent)" stroke-width="3"/>
+      </svg>`;
+    }
+
+    function openShareModal(mode) {
+      const stats = calcStats();
+      const labels = state.radarMode === 'muscle' ? t('axesMuscle') : t('axesOverall');
+      const vals = state.radarMode === 'muscle'
+        ? stats.muscleVol.map(v => Math.min(1, v / 1200 + 0.25))
+        : [0.84, 0.78, 0.72, 0.88, 0.76, stats.doneSets / Math.max(1, stats.totalSets)];
+      const isGhost = mode === 'ghost';
+      const isPro30 = mode === 'pro30';
+      const bgStyle = isGhost ? 'background: repeating-conic-gradient(#2a2a2e 0% 25%, #18181b 0% 50%) 0 0 / 20px 20px;' : 'background: var(--bg);';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="row" style="margin-bottom:10px;">
+          <strong>${t('shareCard')}</strong>
+          <button class="chip" onclick="closeModal()">✕</button>
+        </div>
+        <div style="${bgStyle}border-radius:18px;padding:18px;border:1px solid var(--border);">
+          <div class="muted">${new Date().toISOString().slice(0,10)}</div>
+          <div style="font-size:22px;font-weight:900;margin:4px 0 8px;">${t('dayTitle')}</div>
+          ${radarSvg(vals, labels, isPro30 || state.isPro)}
+          <div class="grid-2" style="margin-top:10px;">
+            <div class="stat-box"><div class="muted">${t('volume')}</div><div class="stat-val">${fmtWeight(stats.volKg)} ${state.unit}</div></div>
+            <div class="stat-box"><div class="muted">${t('calories')}</div><div class="stat-val">${stats.kcal} kcal</div></div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="closeModal()">OK</button>
+      `;
+      document.getElementById('modal').classList.add('show');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+    function renderWorkout() {
+      const stats = calcStats();
+      if (state.activeExerciseId) {
+        const ex = state.exercises.find(x => x.id === state.activeExerciseId);
+        const name = state.swapped[ex.id] ? ex.dbAlt[state.lang] : ex.name[state.lang];
+        const g = ex.guide[state.lang];
+        return `
+          <button class="chip" style="margin-bottom:10px;" onclick="openExercise(null)">${t('backBtn')}</button>
+          <div class="card">
+            <div class="row">
+              <div><div class="h2">${name}</div><div class="muted">${ex.muscle[state.lang]}</div></div>
+              <button class="chip" onclick="toggleSwap(event,'${ex.id}')">${t('swapBtn')}</button>
+            </div>
+            <svg viewBox="0 0 320 90" style="width:100%;height:78px;margin:10px 0;background:var(--surface-2);border-radius:12px;">
+              <circle cx="70" cy="45" r="18" fill="none" stroke="var(--accent)" stroke-width="3"/>
+              <line x1="95" y1="45" x2="255" y2="45" stroke="var(--text)" stroke-width="5" stroke-linecap="round"/>
+              <circle cx="240" cy="45" r="14" fill="var(--accent)"/>
+            </svg>
+            <div class="muted"><strong>${t('steps')}:</strong> ${g.steps}</div>
+            <div class="muted" style="margin-top:4px;"><strong>${t('cue')}:</strong> ${g.cue}</div>
+            <div class="muted" style="margin-top:4px;"><strong>${t('mistake')}:</strong> ${g.mistake}</div>
+          </div>
+          <div class="card">
+            ${ex.sets.map((s, i) => `
+              <div class="set-row">
+                <div>
+                  <div style="font-weight:800;">#${i+1}</div>
+                  <button class="chip" style="padding:3px 6px;font-size:10px;" onclick="toggleWarmup('${ex.id}',${i})">${s.warmup ? t('warmup') : state.unit}</button>
+                </div>
+                <div>
+                  <input class="input" type="number" step="0.5" value="${fmtWeight(s.kg)}" onchange="updateSet('${ex.id}',${i},'kg',this.value)"/>
+                  <div class="muted" style="font-size:11px;text-align:center;">${t('lastLabel')} ${ex.last}</div>
+                </div>
+                <div>
+                  <input class="input" type="number" value="${s.reps}" onchange="updateSet('${ex.id}',${i},'reps',this.value)"/>
+                  <div class="muted" style="font-size:11px;text-align:center;">reps</div>
+                </div>
+                <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone('${ex.id}',${i})">✓</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      const pct = Math.round((stats.doneSets / Math.max(1, stats.totalSets)) * 100);
+      return `
+        <div class="card">
+          <div class="row">
+            <div><div class="h2">${t('dayTitle')}</div><div class="muted">${t('estTime')} • ${t('cardio')}</div></div>
+            <span class="tag">${pct}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${state.exercises.map(ex => {
+          const done = ex.sets.filter(s => s.done).length;
+          const swapped = !!state.swapped[ex.id];
+          return `
+            <div class="card exercise-card" onclick="openExercise('${ex.id}')">
+              <div class="row">
+                <div>
+                  <div style="font-weight:800;font-size:16px;">${swapped ? ex.dbAlt[state.lang] : ex.name[state.lang]}</div>
+                  <div class="muted">${ex.muscle[state.lang]} • ${done}/${ex.sets.length} sets ${swapped ? '• ' + t('swappedTag') : ''}</div>
+                </div>
+                <button class="chip" onclick="toggleSwap(event,'${ex.id}')">${t('swapBtn')}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+        <button class="btn btn-primary" onclick="switchTab('summary')">${t('finishWorkout')}</button>
+      `;
+    }
+
+    function renderSummary() {
+      const stats = calcStats();
+      const labels = state.radarMode === 'muscle' ? t('axesMuscle') : t('axesOverall');
+      const vals = state.radarMode === 'muscle'
+        ? stats.muscleVol.map(v => Math.min(1, v / 1200 + 0.25))
+        : [0.84, 0.78, 0.72, 0.88, 0.76, stats.doneSets / Math.max(1, stats.totalSets)];
+      return `
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div class="h2" style="margin:0;">${t('dayTitle')}</div>
+            <div class="toolbar">
+              <button class="chip ${state.radarMode==='overall'?'active':''}" onclick="state.radarMode='overall';render();">${t('radarOverall')}</button>
+              <button class="chip ${state.radarMode==='muscle'?'active':''}" onclick="state.radarMode='muscle';render();">${t('radarMuscle')}</button>
+            </div>
+          </div>
+          ${radarSvg(vals, labels, state.isPro)}
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="stat-box"><div class="muted">${t('volume')}</div><div class="stat-val">${fmtWeight(stats.volKg)} ${state.unit}</div></div>
+            <div class="stat-box"><div class="muted">${t('calories')}</div><div class="stat-val">${stats.kcal} kcal</div></div>
+            <div class="stat-box"><div class="muted">${t('setsDone')}</div><div class="stat-val">${stats.doneSets}/${stats.totalSets}</div></div>
+            <div class="stat-box"><div class="muted">${t('streak')}</div><div class="stat-val">${state.streak}d</div></div>
+          </div>
+          <div class="grid-3" style="margin-top:12px;">
+            <button class="btn btn-primary btn-sm" onclick="openShareModal('poster')">${t('exportPoster')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="openShareModal('ghost')">${t('exportGhost')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="openShareModal('pro30')">${t('exportPro30')}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfile() {
+      const p = state.profile;
+      const bmr = Math.round(10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'male' ? 5 : -161));
+      const tdee = Math.round(bmr * 1.55);
+      return `
+        <div class="card">
+          <div class="h2">${t('navProfile')}</div>
+          <div class="grid-2">
+            <div><label class="muted">${t('height')}</label><input class="input" type="number" value="${p.height}" onchange="state.profile.height=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('weight')}</label><input class="input" type="number" step="0.1" value="${p.weight}" onchange="state.profile.weight=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('bodyfat')}</label><input class="input" type="number" step="0.5" value="${p.bodyfat}" onchange="state.profile.bodyfat=+this.value;saveState();render();"/></div>
+            <div><label class="muted">${t('age')}</label><input class="input" type="number" value="${p.age}" onchange="state.profile.age=+this.value;saveState();render();"/></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div class="stat-box"><div class="muted">BMR</div><div class="stat-val">${bmr}</div></div>
+            <div class="stat-box"><div class="muted">TDEE</div><div class="stat-val">${tdee}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPro() {
+      return `
+        <div class="card">
+          <div class="h2">APEX LOG PRO</div>
+          <p class="muted">${t('proHint')}</p>
+          <div class="stat-box" style="margin-bottom:12px;">
+            <div class="row"><strong>Yearly (US$ 29.99 / NT$ 790)</strong><span class="tag">7-Day Trial</span></div>
+            <div class="muted" style="margin-top:4px;">Lifetime anchor option supported in paywall UI.</div>
+          </div>
+          <button class="btn btn-primary" onclick="state.isPro=!state.isPro;saveState();render();">
+            ${state.isPro ? 'Switch to Free Preview' : 'Simulate Pro Unlock'}
+          </button>
+        </div>
+      `;
+    }
+
+    function render() {
+      applyChrome();
+      const view = document.getElementById('view');
+      if (state.tab === 'workout') view.innerHTML = renderWorkout();
+      else if (state.tab === 'summary') view.innerHTML = renderSummary();
+      else if (state.tab === 'profile') view.innerHTML = renderProfile();
+      else view.innerHTML = renderPro();
+    }
+
+    render();
+  </script>
+</body>
+</html>
